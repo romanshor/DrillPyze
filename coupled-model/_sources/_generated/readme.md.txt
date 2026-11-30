@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24289879.svg)](https://doi.org/10.5281/zenodo.24289879)
 
-**Version 1.1.0 (released 2026-11-18).**
+**Version 1.2.0 (released 2026-11-29).**
 [Documentation](https://romanshor.github.io/DrillPyze/) ·
 [Try it in your browser (DrillPyze Lite)](https://romanshor.github.io/DrillPyze/lite/) ·
 [Demo mode](https://romanshor.github.io/DrillPyze/lite/#demo) ·
@@ -141,10 +141,20 @@ Other model components:
     rev/gal) is ready to switch on.
 * **Energy accounting** (derivation §11): where the power goes, in real time.
   * **In:** the mud pumps (SPP·Q over a pump efficiency, 90 % by default), the
-    top drive, the drawworks hoisting and gravity lowering the string.
+    top drive, the drawworks hoisting, gravity lowering the string, and the
+    solids control (shale shakers and centrifuge).
   * **Out:** rock destruction at the bit (string and mud motor), wall friction,
     damping, frictional losses inside the string and in the annulus, the bit
     nozzles, the mud motor's losses, and the energy stored in the string.
+  * **Solids control** (derivation §11.5–11.6): as many shale shakers run as
+    the returns need. Each draws its empty-deck power (4 kW by default), and the
+    mud and cuttings on the decks add the vibration energy they absorb. The
+    decanting centrifuge's bowl drive spins its feed up to the bowl speed, and
+    its conveyor drive drags the fines up the beach (43 kW for Well A).
+  * **Cuttings lag:** the thermal model carries the cuttings up the annulus by
+    drift flux, at C₀ × mud velocity less their settling velocity along the
+    hole. They reach the shakers a bottoms-up lag after they are drilled
+    (33 min for Well A).
   * **Regenerative braking:** the braking of the top drive (negative torque)
     and the drawworks (tripping in, and drilling at ROP) that a hybrid rig
     could store, at a regeneration efficiency (90 % by default). Tripping
@@ -465,6 +475,14 @@ The 2023 prototype ran at about 2× real time on a shorter 2,100 m string.
   * tripping in brakes, tripping out lifts, and stopping the rotation brakes
     the top drive;
   * the efficiencies are validated, and pause and resume are exact;
+  * the shale shakers running follow the return flow, with none when the
+    returns stop; their power is the empty-deck power plus the mud and
+    cuttings on the decks;
+  * the centrifuge's bowl and conveyor power match their angular-momentum and
+    friction forms, with the feed capped by the returns;
+  * cuttings transport conserves mass exactly. A pulse of cuttings arrives at
+    the computed bottoms-up lag on average. Cuttings wait when the pumps stop,
+    and the browser engine matches to round-off;
   * the browser engine reproduces every accumulator to round-off;
 * General:
   * pause and resume are exact;
@@ -489,7 +507,7 @@ documentation.
 
 | Branch | Purpose | Published at |
 |---|---|---|
-| `main` | releases (currently 1.1.0) | documentation at the site root, DrillPyze Lite at `/lite/` |
+| `main` | releases (currently 1.2.0) | documentation at the site root, DrillPyze Lite at `/lite/` |
 | `coupled-model` | development of the Python model, UI and docs | development docs at `/coupled-model/` |
 | `browser-lite` | brings DrillPyze Lite up to date with the physics | — |
 

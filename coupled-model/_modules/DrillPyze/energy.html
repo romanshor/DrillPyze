@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DrillPyze.energy &mdash; DrillPyze 1.1.0</title>
+  <title>DrillPyze.energy &mdash; DrillPyze 1.2.0</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=fc837d61"></script>
+      <script src="../../_static/documentation_options.js?v=6efca38a"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -98,6 +98,8 @@
 <span class="sd">* top drive: td_pos - td_neg = top + d(store_top_drive)/dt</span>
 <span class="sd">* mud:       h_pump = h_surface + h_string + h_motor + h_nozzles + h_annulus + h_other,</span>
 <span class="sd">             and h_motor = motor (to the bit) + motor_loss</span>
+<span class="sd">* shakers:   shakers = shakers_idle + shakers_load, electrical power that ends as heat</span>
+<span class="sd">* centrifuge: centrifuge = centrifuge_idle + centrifuge_bowl + centrifuge_conveyor</span>
 
 <span class="sd">``pump_drive`` (h_pump / pump efficiency) and ``recoverable`` ((td_neg + hook_neg) x</span>
 <span class="sd">regeneration efficiency) use the case's EnergyParameters.</span>
@@ -106,7 +108,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.kernel</span><span class="w"> </span><span class="kn">import</span> <span class="n">EN_NAMES</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.simulation</span><span class="w"> </span><span class="kn">import</span> <span class="n">HYD_ENERGY</span>
 
-<span class="n">CUMULATIVE</span> <span class="o">=</span> <span class="n">EN_NAMES</span> <span class="o">+</span> <span class="nb">tuple</span><span class="p">(</span><span class="sa">f</span><span class="s1">'h_</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s1">'</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">HYD_ENERGY</span><span class="p">)</span>
+<span class="n">CUMULATIVE</span> <span class="o">=</span> <span class="p">(</span><span class="n">EN_NAMES</span> <span class="o">+</span> <span class="nb">tuple</span><span class="p">(</span><span class="sa">f</span><span class="s1">'h_</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s1">'</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">HYD_ENERGY</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="s1">'shakers_idle'</span><span class="p">,</span> <span class="s1">'shakers_load'</span><span class="p">)</span>
+              <span class="o">+</span> <span class="p">(</span><span class="s1">'centrifuge_idle'</span><span class="p">,</span> <span class="s1">'centrifuge_bowl'</span><span class="p">,</span> <span class="s1">'centrifuge_conveyor'</span><span class="p">))</span>
 <span class="n">STORES</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'store_torsion'</span><span class="p">,</span> <span class="s1">'store_axial'</span><span class="p">,</span> <span class="s1">'store_top_drive'</span><span class="p">)</span>
 
 
@@ -117,7 +120,7 @@
 <span class="sd">    Mean power flows (W) between two energy snapshots ``e0`` and ``e1`` (dicts from</span>
 <span class="sd">    ``Simulation.energy()``, ``e1`` later).  Returns a dict with every cumulative term,</span>
 <span class="sd">    the storage rates ``d_store_*``, derived terms (``rock`` at the bit, ``motor_loss``,</span>
-<span class="sd">    ``pump_drive``, ``pump_loss``, ``braking``, ``recoverable``) and the closure residuals</span>
+<span class="sd">    ``pump_drive``, ``pump_loss``, ``braking``, ``recoverable``, ``shakers``, ``centrifuge``) and the closure residuals</span>
 <span class="sd">    ``numerical_torsion``, ``numerical_axial`` and ``numerical_top_drive``.</span>
 <span class="sd">    """</span>
     <span class="n">dt</span> <span class="o">=</span> <span class="n">e1</span><span class="p">[</span><span class="s1">'time'</span><span class="p">]</span> <span class="o">-</span> <span class="n">e0</span><span class="p">[</span><span class="s1">'time'</span><span class="p">]</span>
@@ -134,6 +137,8 @@
     <span class="n">p</span><span class="p">[</span><span class="s1">'pump_loss'</span><span class="p">]</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s1">'pump_drive'</span><span class="p">]</span> <span class="o">-</span> <span class="n">p</span><span class="p">[</span><span class="s1">'h_pump'</span><span class="p">]</span>
     <span class="n">p</span><span class="p">[</span><span class="s1">'braking'</span><span class="p">]</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s1">'td_neg'</span><span class="p">]</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s1">'hook_neg'</span><span class="p">]</span>
     <span class="n">p</span><span class="p">[</span><span class="s1">'recoverable'</span><span class="p">]</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s1">'braking'</span><span class="p">]</span> <span class="o">*</span> <span class="n">eta_r</span>
+    <span class="n">p</span><span class="p">[</span><span class="s1">'shakers'</span><span class="p">]</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s1">'shakers_idle'</span><span class="p">]</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s1">'shakers_load'</span><span class="p">]</span>
+    <span class="n">p</span><span class="p">[</span><span class="s1">'centrifuge'</span><span class="p">]</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s1">'centrifuge_idle'</span><span class="p">]</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s1">'centrifuge_bowl'</span><span class="p">]</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s1">'centrifuge_conveyor'</span><span class="p">]</span>
     <span class="n">p</span><span class="p">[</span><span class="s1">'numerical_torsion'</span><span class="p">]</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s1">'top'</span><span class="p">]</span> <span class="o">-</span> <span class="n">p</span><span class="p">[</span><span class="s1">'bit_torsion'</span><span class="p">]</span> <span class="o">-</span> <span class="n">p</span><span class="p">[</span><span class="s1">'friction_torsion'</span><span class="p">]</span> <span class="o">-</span> <span class="n">p</span><span class="p">[</span><span class="s1">'damping_torsion'</span><span class="p">]</span> <span class="o">-</span> <span class="n">p</span><span class="p">[</span><span class="s1">'d_store_torsion'</span><span class="p">]</span>
     <span class="n">p</span><span class="p">[</span><span class="s1">'numerical_axial'</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="s1">'gravity'</span><span class="p">]</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s1">'hook_pos'</span><span class="p">]</span> <span class="o">-</span> <span class="n">p</span><span class="p">[</span><span class="s1">'hook_neg'</span><span class="p">]</span> <span class="o">-</span> <span class="n">p</span><span class="p">[</span><span class="s1">'bit_axial'</span><span class="p">]</span> <span class="o">-</span> <span class="n">p</span><span class="p">[</span><span class="s1">'friction_axial'</span><span class="p">]</span>
                             <span class="o">-</span> <span class="n">p</span><span class="p">[</span><span class="s1">'damping_axial'</span><span class="p">]</span> <span class="o">-</span> <span class="n">p</span><span class="p">[</span><span class="s1">'d_store_axial'</span><span class="p">])</span>

@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rock strength, pore pressure and temperature at the bit &mdash; DrillPyze 1.1.0</title>
+  <title>Rock strength, pore pressure and temperature at the bit &mdash; DrillPyze 1.2.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=fc837d61"></script>
+      <script src="../_static/documentation_options.js?v=6efca38a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
@@ -69,6 +69,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#formation">Formation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#growing-wellbore-paper-eqs-10-1420-figs-13">Growing wellbore (paper eqs. 10, 14–20; Figs. 1–3)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#numerics">Numerics</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#cuttings-transport-drift-flux">Cuttings transport (drift flux)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#verification-against-spe-214836-ms">Verification against SPE-214836-MS</a></li>
 </ul>
 </li>
@@ -353,6 +354,46 @@ then a tridiagonal solve for each formation layer. The time step is at most
 2 s, and the model is updated from the drilling simulation every 2 s of
 simulated time.</p>
 </section>
+<section id="cuttings-transport-drift-flux">
+<h3>Cuttings transport (drift flux)<a class="headerlink" href="#cuttings-transport-drift-flux" title="Link to this heading"></a></h3>
+<p>The cuttings ride the same annulus cells. In the drift-flux form the model is
+built on (Zuber &amp; Findlay 1965; Wang et al. 2023, eq. 3), a dispersed phase moves
+at</p>
+<div class="math notranslate nohighlight">
+\[v_c = C_0\,u_m - v_\infty\cos\theta ,\qquad u_m = \frac{Q}{A_a},\]</div>
+<p>with the distribution coefficient <span class="math notranslate nohighlight">\(C_0\)</span> (1.0 by default, for cuttings spread
+across the annulus) and the drift velocity. For solids the drift velocity is the
+terminal settling velocity <span class="math notranslate nohighlight">\(v_\infty\)</span>, projected on the hole axis at inclination
+<span class="math notranslate nohighlight">\(\theta\)</span>. <span class="math notranslate nohighlight">\(v_\infty\)</span> is for a sphere of the equivalent cuttings diameter <span class="math notranslate nohighlight">\(d_c\)</span>
+(3 mm by default) of rock density <span class="math notranslate nohighlight">\(\rho_r\)</span> in mud of density <span class="math notranslate nohighlight">\(\rho_m\)</span> and viscosity
+<span class="math notranslate nohighlight">\(\mu\)</span>, with the Clift–Gauvin drag coefficient</p>
+<div class="math notranslate nohighlight">
+\[C_D = \frac{24}{Re}\big(1 + 0.15Re^{0.687}\big) + \frac{0.42}{1 + 42500Re^{-1.16}},\qquad
+\tfrac12 C_D\rho_m v_\infty^2 = \tfrac23 d_c(\rho_r - \rho_m)g ,\]</div>
+<p>solved by bisection below the Stokes velocity (Clift, Grace &amp; Weber 1978). A 3 mm
+cutting settles at 0.16 m/s in Well A’s mud (1200 kg/m³, 20 mPa·s). Where the mud
+cannot lift them (<span class="math notranslate nohighlight">\(v_c \le 0\)</span>), and below the bit, the cuttings stay where they
+are; the model does not build or erode a cuttings bed. The cuttings volume
+fraction is small, so the mud velocity is not changed.</p>
+<p>Cuttings enter the bottom cell at the drilled rate
+<span class="math notranslate nohighlight">\(\dot m = \rho_r\tfrac\pi4 D^2\,ROP\)</span> (on bottom), the same source that carries their heat
+in the energy equation. The mass <span class="math notranslate nohighlight">\(M_j\)</span> in each cell is advanced upwind,
+bottom to top. Each cell is integrated exactly as a well-mixed cell with rate
+<span class="math notranslate nohighlight">\(k_j = v_{c,j}/\Delta x_j\)</span> and the inflow from below <span class="math notranslate nohighlight">\(I\)</span> held steady over the step:</p>
+<div class="math notranslate nohighlight">
+\[M_j' = M_je^{-k_j\Delta t} + \frac{I}{k_j\Delta t}\big(1 - e^{-k_j\Delta t}\big),
+\qquad \text{out}_j = M_j + I - M_j'.\]</div>
+<p>Mass is conserved exactly, and each cell’s mean residence time is <span class="math notranslate nohighlight">\(\Delta x_j/v_{c,j}\)</span>
+at any time step, so a pulse of cuttings reaches surface after the bottoms-up lag</p>
+<div class="math notranslate nohighlight">
+\[t_{lag} = \sum_{j \le j_b}\frac{\Delta x_j}{v_{c,j}}\]</div>
+<p>on average (backward Euler would add one time step per cell). The upwind scheme
+spreads the pulse, like the temperature front, over a width set by the cell length.
+For Well A, the 33 min bottoms-up lag spreads to a first arrival about 25 min
+after drilling starts. When the bottom cell is cut in two, each half keeps half
+its cuttings. The cuttings rate at surface feeds the solids-control equipment in
+the energy accounting (README §11.5–11.6).</p>
+</section>
 <section id="verification-against-spe-214836-ms">
 <h3>Verification against SPE-214836-MS<a class="headerlink" href="#verification-against-spe-214836-ms" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">examples/forge_thermal_spe214836.py</span></code> and <code class="docutils literal notranslate"><span class="pre">tests/test_thermal_rock.py</span></code> use the
@@ -487,6 +528,8 @@ taken relative to the mud temperature or to a reference temperature).</p></li>
 <li><p>Xu, C., Sun, Q., Pan, X., Zhang, W. and Wang, Y., 2019. Variation on thermal damage rate of granite specimen with thermal cycle treatment. <em>High Temp. Mater. Process.</em> 38, 849–855. https://doi.org/10.1515/htmp-2019-0046</p></li>
 <li><p>SPE-217718, 2025. Study examines thermal effects on drilling performance in hot dry rock (<em>JPT</em> synopsis). https://jpt.spe.org/study-examines-thermal-effects-on-drilling-performance-in-hot-dry-rock-restricted</p></li>
 <li><p>Timoshenko, S.P. and Goodier, J.N., 1970. <em>Theory of Elasticity</em>, 3rd ed. McGraw-Hill (thermal stresses).</p></li>
+<li><p>Zuber, N. and Findlay, J.A., 1965. Average volumetric concentration in two-phase flow systems. <em>J. Heat Transfer</em> 87(4), 453–468.</p></li>
+<li><p>Clift, R., Grace, J.R. and Weber, M.E., 1978. <em>Bubbles, Drops, and Particles</em>. Academic Press (the Clift–Gauvin drag correlation).</p></li>
 <li><p>Dittus, F.W. and Boelter, L.M.K., 1930. Heat transfer in automobile radiators of the tubular type. <em>Univ. Calif. Publ. Eng.</em> 2, 443–461.</p></li>
 <li><p>Utah FORGE: A Decade of Innovation — Comprehensive Review of Field-Scale Advances (Part 1), 2026. <em>Processes</em> 14(3), 512. https://doi.org/10.3390/pr14030512 (compiles Ye et al. 2022, ARMA-2022-0272; Finnila &amp; Podgorney 2020, SGP-TR-216; Podgorney et al. 2021, <em>Energies</em> 14, 4758).</p></li>
 <li><p>Utah FORGE 5-2615: Well 58-32 and 78-32 Poroelastic Properties (dataset), GDR submission 1464. https://gdr.openei.org/submissions/1464</p></li>

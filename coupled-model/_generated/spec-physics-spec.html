@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DrillPyze physics specification &mdash; DrillPyze 1.1.0</title>
+  <title>DrillPyze physics specification &mdash; DrillPyze 1.2.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=fc837d61"></script>
+      <script src="../_static/documentation_options.js?v=6efca38a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
@@ -113,7 +113,7 @@
              
   <section class="tex2jax_ignore mathjax_ignore" id="drillpyze-physics-specification">
 <h1>DrillPyze physics specification<a class="headerlink" href="#drillpyze-physics-specification" title="Link to this heading"></a></h1>
-<p><strong>Spec revision: 4</strong> (matches the Python model, DrillPyze 1.1.0, November 2026)</p>
+<p><strong>Spec revision: 5</strong> (matches the Python model, DrillPyze 1.2.0, November 2026)</p>
 <p>This document specifies, at implementation level, every piece of physics and
 numerics in the Python model (<code class="docutils literal notranslate"><span class="pre">src/DrillPyze</span></code>). It is precise enough to build
 an independent implementation; the browser version in <code class="docutils literal notranslate"><span class="pre">lite/</span></code> is built from
@@ -391,8 +391,8 @@ Rotary speeds are converted with 1 rpm = <span class="math notranslate nohighlig
 <td><p>true, 0.0347 m³/s, 30 °C (+ section 10)</p></td>
 </tr>
 <tr class="row-even"><td><p>energy</p></td>
-<td><p>pump efficiency, regeneration efficiency (each in (0, 1]; output only, 5.9)</p></td>
-<td><p>0.9, 0.9</p></td>
+<td><p>pump efficiency, regeneration efficiency (each in (0, 1]; output only, 5.9); shale shakers in service <span class="math notranslate nohighlight">\(N\)</span> (≥ 0), capacity per shaker <span class="math notranslate nohighlight">\(Q_{cap}\)</span> (&gt; 0), empty-deck power <span class="math notranslate nohighlight">\(P_0\)</span> (≥ 0), G-force <span class="math notranslate nohighlight">\(G\)</span> (&gt; 0), frequency <span class="math notranslate nohighlight">\(f\)</span> (&gt; 0), mud and cuttings residence <span class="math notranslate nohighlight">\(t_l, t_c\)</span> (≥ 0); centrifuges <span class="math notranslate nohighlight">\(N_c\)</span> (≥ 0), feed <span class="math notranslate nohighlight">\(Q_{feed}\)</span>, bowl speed <span class="math notranslate nohighlight">\(\Omega\)</span>, bowl and pond radii <span class="math notranslate nohighlight">\(r_b \ge r_p\)</span> (&gt; 0), beach length <span class="math notranslate nohighlight">\(L_b\)</span> and friction <span class="math notranslate nohighlight">\(\mu_b\)</span> (≥ 0), bowl and conveyor idle power <span class="math notranslate nohighlight">\(P_{b0}, P_{c0}\)</span> (≥ 0), fines fraction <span class="math notranslate nohighlight">\(\phi\)</span> (in [0, 1]) (8.4)</p></td>
+<td><p>0.9, 0.9; 3, 0.0315451 m³/s (500 gpm), 4000 W, 6.5, 30 Hz, 3 s, 15 s; 1, 0.00946353 m³/s (150 gpm), 335.103 rad/s (3200 rpm), 0.178 m, 0.14 m, 0.35 m, 0.5, 15 kW, 3 kW, 0.1</p></td>
 </tr>
 <tr class="row-odd"><td><p>model</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">cfl</span></code></p></td>
@@ -1321,6 +1321,25 @@ This is the exact discrete steady state with the pipe at rest:</p>
 </ul>
 <p>At every hydraulics tick (section 7), after <code class="docutils literal notranslate"><span class="pre">advance</span></code>, each term times <span class="math notranslate nohighlight">\(q_{in}\)</span> times the
 interval is added to an accumulator <code class="docutils literal notranslate"><span class="pre">h_&lt;term&gt;</span></code> (J); <code class="docutils literal notranslate"><span class="pre">h_pump</span></code> accumulates <span class="math notranslate nohighlight">\(SPP\,q_{in}\)</span>.</p>
+<p><strong>Solids control</strong> (derivation sec. 11.5, 11.6), at the same tick, with the return flow
+<span class="math notranslate nohighlight">\(Q = \max(q_{out}, 0)\)</span> and the mud density <span class="math notranslate nohighlight">\(\rho_m\)</span> (the fluid’s reference density).
+The cuttings reaching surface are <span class="math notranslate nohighlight">\(\dot m_s\)</span> = <code class="docutils literal notranslate"><span class="pre">cuttings_out</span></code> of the thermal model (10.8); without
+a thermal model, <span class="math notranslate nohighlight">\(\dot m_s = \rho_r\tfrac\pi4D^2\,\Delta H/\Delta t\)</span>, with <span class="math notranslate nohighlight">\(\Delta H\)</span> the hole drilled since the last tick
+(<span class="math notranslate nohighlight">\(H\)</span> recorded at each tick).</p>
+<p><em>Shale shakers:</em></p>
+<ul class="simple">
+<li><p>running: <span class="math notranslate nohighlight">\(n = 0\)</span> if <span class="math notranslate nohighlight">\(N \le 0\)</span> or <span class="math notranslate nohighlight">\(Q \le 0.01\,Q_{cap}\)</span>, else <span class="math notranslate nohighlight">\(n = \min(N, \lceil Q/Q_{cap} - 10^{-9}\rceil)\)</span>, with <span class="math notranslate nohighlight">\(N\)</span> rounded to an integer;</p></li>
+<li><p><span class="math notranslate nohighlight">\(\rho_r\)</span> is the formation’s rock density (2650 kg/m³ without a formation);</p></li>
+<li><p>with <span class="math notranslate nohighlight">\(\kappa = \tfrac12\,(G g/2\pi f)^2 f\)</span>: <code class="docutils literal notranslate"><span class="pre">shakers_idle</span></code> <span class="math notranslate nohighlight">\(\mathrel{+}= n P_0\,\Delta t\)</span> and
+<code class="docutils literal notranslate"><span class="pre">shakers_load</span></code> <span class="math notranslate nohighlight">\(\mathrel{+}= \kappa(\rho_m Q t_l + \dot m_s t_c)\,\Delta t\)</span> (both zero when <span class="math notranslate nohighlight">\(n = 0\)</span>).</p></li>
+</ul>
+<p><em>Centrifuges:</em> <span class="math notranslate nohighlight">\(n_c\)</span> = round(<span class="math notranslate nohighlight">\(N_c\)</span>); none run if <span class="math notranslate nohighlight">\(n_c \le 0\)</span> or <span class="math notranslate nohighlight">\(Q \le 0.01\,Q_{cap}\)</span>. Otherwise:</p>
+<ul class="simple">
+<li><p>feed <span class="math notranslate nohighlight">\(Q_f = \min(n_cQ_{feed}, Q)\)</span> and solids fed <span class="math notranslate nohighlight">\(\dot m_f = \phi\,\max(\dot m_s, 0)\,Q_f/Q\)</span> (<span class="math notranslate nohighlight">\(\phi\)</span> the fines fraction);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">centrifuge_idle</span></code> <span class="math notranslate nohighlight">\(\mathrel{+}= n_c(P_{b0} + P_{c0})\Delta t\)</span>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">centrifuge_bowl</span></code> <span class="math notranslate nohighlight">\(\mathrel{+}= \big(\rho_mQ_f(\Omega r_p)^2 + \dot m_f(\Omega r_b)^2\big)\Delta t\)</span>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">centrifuge_conveyor</span></code> <span class="math notranslate nohighlight">\(\mathrel{+}= \dot m_f\,\mu_b\Omega^2r_bL_b\,\Delta t\)</span>.</p></li>
+</ul>
 </section>
 </section>
 <hr class="docutils" />
@@ -1414,6 +1433,12 @@ at the hole TVD <span class="math notranslate nohighlight">\(z\)</span>:</p>
 <tr class="row-odd"><td><p>coupling iterations</p></td>
 <td><p>3</p></td>
 </tr>
+<tr class="row-even"><td><p>cuttings diameter <span class="math notranslate nohighlight">\(d_c\)</span> (10.8)</p></td>
+<td><p>0.003 m</p></td>
+</tr>
+<tr class="row-odd"><td><p>cuttings distribution coefficient <span class="math notranslate nohighlight">\(C_0\)</span> (10.8)</p></td>
+<td><p>1.0</p></td>
+</tr>
 </tbody>
 </table>
 <p>Fluid properties come from section 1: <span class="math notranslate nohighlight">\(\rho_m\)</span>, <span class="math notranslate nohighlight">\(c_m\)</span> (heat capacity),
@@ -1502,7 +1527,7 @@ at the hole TVD <span class="math notranslate nohighlight">\(z\)</span>:</p>
 <li><p>The bottom cell lengthens by <span class="math notranslate nohighlight">\(\delta\)</span>.</p></li>
 <li><p>Its formation temperatures relax toward the undisturbed value at the new bottom:
 <span class="math notranslate nohighlight">\(T_{f,n_b,\cdot} \mathrel{+}= w(T_{geo}(z(h)) - T_{f,n_b,\cdot})\)</span>, with <span class="math notranslate nohighlight">\(w = \min(1, \delta/\Delta x_{n_b})\)</span>.</p></li>
-<li><p>If the bottom cell is now longer than cut factor × <span class="math notranslate nohighlight">\(\Delta x_T\)</span>, it is cut into two equal halves; both keep the old cell’s temperatures.</p></li>
+<li><p>If the bottom cell is now longer than cut factor × <span class="math notranslate nohighlight">\(\Delta x_T\)</span>, it is cut into two equal halves; both keep the old cell’s temperatures, and each takes half of its cuttings mass (10.8).</p></li>
 </ol>
 </section>
 <section id="time-step">
@@ -1544,6 +1569,7 @@ at the hole TVD <span class="math notranslate nohighlight">\(z\)</span>:</p>
 </li>
 </ul>
 </li>
+<li><p>the cuttings step (10.8), with <span class="math notranslate nohighlight">\(\dot m_c = \rho_r\tfrac\pi4D^2\max(\text{ROP}, 0)\)</span> on the same on-bottom condition.</p></li>
 </ol>
 </li>
 <li><p>Set the hole depth and update the annulus pressure (10.6).</p></li>
@@ -1563,7 +1589,8 @@ at the hole TVD <span class="math notranslate nohighlight">\(z\)</span>:</p>
 <li><p><span class="math notranslate nohighlight">\(t_{out} = T_{a,0}\)</span>;</p></li>
 <li><p><span class="math notranslate nohighlight">\(t_{in}\)</span>;</p></li>
 <li><p><span class="math notranslate nohighlight">\(t_{rock} = T_{geo}\)</span> at the hole TVD;</p></li>
-<li><p><span class="math notranslate nohighlight">\(p_{bh}\)</span>, ECD.</p></li>
+<li><p><span class="math notranslate nohighlight">\(p_{bh}\)</span>, ECD;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cuttings_out</span></code> (kg/s, the mass that left the top cell during the last <code class="docutils literal notranslate"><span class="pre">advance</span></code> over its duration), <code class="docutils literal notranslate"><span class="pre">cuttings_in_hole</span></code> (<span class="math notranslate nohighlight">\(\sum M_j\)</span>) and <code class="docutils literal notranslate"><span class="pre">cuttings_lag</span></code> (10.8).</p></li>
 </ul>
 <p><strong>Profiles per cell:</strong> MD, TVD, <span class="math notranslate nohighlight">\(T_{ds}\)</span> (marked “no pipe” where <span class="math notranslate nohighlight">\(A_{ds} = 0\)</span>), <span class="math notranslate nohighlight">\(T_a\)</span>, <span class="math notranslate nohighlight">\(T_{f,\cdot,0}\)</span> (wall) and <span class="math notranslate nohighlight">\(T_{far}\)</span>.</p>
 </section>
@@ -1592,7 +1619,26 @@ at the hole TVD <span class="math notranslate nohighlight">\(z\)</span>:</p>
 </ul>
 </li>
 <li><p><strong>Rock strength</strong> (section 9) uses <span class="math notranslate nohighlight">\(T_{mud} = t_{bit}\)</span>, which turns on T2. Without hydraulics, it also uses <span class="math notranslate nohighlight">\(p_{bh}\)</span> from 10.6.</p></li>
+<li><p><strong>Solids control</strong> (8.4) takes <code class="docutils literal notranslate"><span class="pre">cuttings_out</span></code> at every hydraulics tick.</p></li>
 </ul>
+</section>
+<section id="cuttings-transport">
+<span id="108-cuttings-transport"></span><h3>10.8 Cuttings transport<a class="headerlink" href="#cuttings-transport" title="Link to this heading"></a></h3>
+<p><strong>Settling velocity</strong> <span class="math notranslate nohighlight">\(v_\infty\)</span> (computed with the geometry): 0 if <span class="math notranslate nohighlight">\(d_c \le 0\)</span>, <span class="math notranslate nohighlight">\(\rho_r \le \rho_m\)</span> or <span class="math notranslate nohighlight">\(\mu \le 0\)</span>.
+Otherwise bisect 80 times on <span class="math notranslate nohighlight">\([0, (\rho_r - \rho_m)g d_c^2/18\mu]\)</span>. At the midpoint <span class="math notranslate nohighlight">\(v\)</span>, with
+<span class="math notranslate nohighlight">\(Re = \rho_m v d_c/\mu\)</span> and <span class="math notranslate nohighlight">\(C_D = 24/Re\,(1 + 0.15Re^{0.687}) + 0.42/(1 + 42500Re^{-1.16})\)</span>:
+the upper bound becomes <span class="math notranslate nohighlight">\(v\)</span> if <span class="math notranslate nohighlight">\(\tfrac12C_D\rho_m v^2 &gt; \tfrac23(\rho_r - \rho_m)g d_c\)</span>, else the lower bound does.
+<span class="math notranslate nohighlight">\(v_\infty\)</span> is the final midpoint.</p>
+<p><strong>Velocity</strong> per cell: <span class="math notranslate nohighlight">\(v_{c,j} = \max(C_0|Q|/A_{a,j} - v_\infty\cos\theta_j, 0)\)</span> for <span class="math notranslate nohighlight">\(j \le j_b\)</span> (0 where <span class="math notranslate nohighlight">\(A_{a,j} = 0\)</span>
+gives <span class="math notranslate nohighlight">\(u = 0\)</span>), and 0 below the bit. <span class="math notranslate nohighlight">\(\cos\theta_j\)</span> is the down component of the survey tangent at the cell centre.</p>
+<p><strong>Step</strong> (each substep, after the formation solve), upward from <span class="math notranslate nohighlight">\(j = n-1\)</span> with <span class="math notranslate nohighlight">\(I = 0\)</span>:</p>
+<ul class="simple">
+<li><p><span class="math notranslate nohighlight">\(k = v_{c,j}/\Delta x_j\)</span> for <span class="math notranslate nohighlight">\(j \le j_b\)</span>, else 0; <span class="math notranslate nohighlight">\(I \mathrel{+}= \dot m_c\Delta t\)</span> at <span class="math notranslate nohighlight">\(j = n_b\)</span>; <span class="math notranslate nohighlight">\(M^o = M_j\)</span>;</p></li>
+<li><p>if <span class="math notranslate nohighlight">\(k\Delta t &gt; 10^{-12}\)</span>: <span class="math notranslate nohighlight">\(M_j = M^oe^{-k\Delta t} + I(1 - e^{-k\Delta t})/(k\Delta t)\)</span>, else <span class="math notranslate nohighlight">\(M_j = M^o + I\)</span>;</p></li>
+<li><p><span class="math notranslate nohighlight">\(I \leftarrow M^o + I - M_j\)</span> (passed to the cell above).</p></li>
+</ul>
+<p>The rate out at the top is <span class="math notranslate nohighlight">\(I/\Delta t\)</span> after cell 0. Totals: drilled <span class="math notranslate nohighlight">\(\mathrel{+}= \dot m_c\Delta t\)</span>, returned <span class="math notranslate nohighlight">\(\mathrel{+}= I\)</span>.
+<strong>Lag:</strong> <span class="math notranslate nohighlight">\(\sum_{j \le j_b}\Delta x_j/v_{c,j}\)</span>, infinite if any <span class="math notranslate nohighlight">\(v_{c,j} \le 0\)</span>.</p>
 </section>
 </section>
 <hr class="docutils" />
@@ -1649,12 +1695,14 @@ the toolface <span class="math notranslate nohighlight">\((\text{TF}_0 + \phi_s)
 </ul>
 </li>
 <li><p><strong>Surface WOB:</strong> <span class="math notranslate nohighlight">\(H_{ref} - H\)</span>.</p></li>
-<li><p><strong>Energy</strong> (<code class="docutils literal notranslate"><span class="pre">energy()</span></code>): time, the thirteen accumulators of 5.9, the hydraulic accumulators of 8.4
-and the three stores. A mean power over an interval is the difference of two snapshots over
+<li><p><strong>Energy</strong> (<code class="docutils literal notranslate"><span class="pre">energy()</span></code>): time, the thirteen accumulators of 5.9, the hydraulic, shaker and
+centrifuge accumulators of 8.4 and the three stores. A mean power over an interval is the difference of two snapshots over
 the elapsed time; the pump drive is <code class="docutils literal notranslate"><span class="pre">h_pump</span></code> divided by the pump efficiency, and the recoverable
 braking is (<code class="docutils literal notranslate"><span class="pre">td_neg</span></code> + <code class="docutils literal notranslate"><span class="pre">hook_neg</span></code>) times the regeneration efficiency (case section <code class="docutils literal notranslate"><span class="pre">energy</span></code>).
-In the UI frame the hydraulic accumulators are carried forward from the last tick to the frame
-time at the current split, so that short averaging windows stay smooth.</p></li>
+In the UI frame the hydraulic and shaker accumulators are carried forward from the last tick to
+the frame time at the current split and shaker power, so that short averaging windows stay
+smooth; the frame also gives the shakers running and in service, their capacity, <span class="math notranslate nohighlight">\(q_{out}\)</span>, the
+centrifuges running, the cuttings rate at surface, the cuttings in the hole and the lag (null if infinite).</p></li>
 </ul>
 <p>The UI frame format (<code class="docutils literal notranslate"><span class="pre">src/DrillPyze/ui/server.py</span></code>, <code class="docutils literal notranslate"><span class="pre">Session.frame</span></code>) is part of
 the browser contract: the lite engine reproduces it field for field.</p>
@@ -1692,6 +1740,9 @@ mud motor (a low stall differential, so the script stalls it, then a slide). It 
 </tr>
 <tr class="row-odd"><td><p>4</p></td>
 <td><p>Energy accounting (5.9, 8.4; derivation sec. 11): accumulators for the work at the string’s ends, the motor, friction and damping, the hydraulic split and the stored energy; <code class="docutils literal notranslate"><span class="pre">energy</span></code> case section with the pump and regeneration efficiencies. No change to the computed state.</p></td>
+</tr>
+<tr class="row-even"><td><p>5</p></td>
+<td><p>Solids control and cuttings transport (8.4, 10.8; derivation sec. 11.5, 11.6): shale shakers (running count from the return flow, empty-deck power, load of the mud and cuttings) and decanting centrifuges (bowl and conveyor) in the energy accounting; cuttings carried up the annulus by drift flux in the thermal model, with the bottoms-up lag. New <code class="docutils literal notranslate"><span class="pre">energy</span></code> and <code class="docutils literal notranslate"><span class="pre">thermal</span></code> case fields. No change to the mechanics, hydraulics or temperatures.</p></td>
 </tr>
 </tbody>
 </table>
