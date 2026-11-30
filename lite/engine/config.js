@@ -7,6 +7,12 @@ import { BIT_MODELS } from './kernel.js';
 import { IN, PSI, GAL } from './units.js';
 import { THERMAL_DEFAULTS } from './thermal.js';
 
+const CENTRIFUGE_NONNEG = [['centrifuges', 'Number of centrifuges'], ['centrifuge_bowl_idle_power', 'Centrifuge bowl idle power'],
+  ['centrifuge_conveyor_idle_power', 'Centrifuge conveyor idle power'], ['centrifuge_fines', 'Centrifuge fines fraction'],
+  ['centrifuge_beach_length', 'Centrifuge beach length'], ['centrifuge_beach_friction', 'Centrifuge beach friction']];
+const CENTRIFUGE_POS = [['centrifuge_feed', 'Centrifuge feed rate'], ['centrifuge_speed', 'Centrifuge bowl speed'],
+  ['centrifuge_bowl_radius', 'Centrifuge bowl radius'], ['centrifuge_pond_radius', 'Centrifuge pond radius']];
+
 export const FLUID_DEFAULTS = { density: 1000, plastic_viscosity: null, yield_point: null, viscosity: 0.020, heat_capacity: 3750,
                                 thermal_conductivity: 0.75, thermal_expansion: 1e-4, sound_speed: 1500, reference_temperature: 20 };
 const DEFAULTS = {
@@ -27,7 +33,14 @@ const DEFAULTS = {
                 surface_loss_exponent: 1.8, clinging_constant: 0.45 },
   thermal: { ...THERMAL_DEFAULTS },
   // energy accounting (spec 5.9): mechanical efficiency of the mud pumps and of a regenerative drive
-  energy: { pump_efficiency: 0.9, regen_efficiency: 0.9 },
+  energy: { pump_efficiency: 0.9, regen_efficiency: 0.9,
+            // shale shakers (derivation sec. 11.5)
+            shakers: 3, shaker_capacity: 0.0315451, shaker_idle_power: 4000, shaker_g_force: 6.5, shaker_frequency: 30,
+            shaker_liquid_residence: 3, shaker_cuttings_residence: 15,
+            // decanting centrifuges (sec. 11.6)
+            centrifuges: 1, centrifuge_feed: 0.00946353, centrifuge_speed: 335.103, centrifuge_bowl_radius: 0.178,
+            centrifuge_pond_radius: 0.14, centrifuge_beach_length: 0.35, centrifuge_beach_friction: 0.5,
+            centrifuge_bowl_idle_power: 15000, centrifuge_conveyor_idle_power: 3000, centrifuge_fines: 0.1 },
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -80,6 +93,20 @@ export function validate(cfg) {
       const v = en[k];
       if (v !== null && v !== undefined && v !== '' && !(Number(v) > 0 && Number(v) <= 1)) errs.push(`${label} must be between 0 and 1.`);
     }
+    const given = (v) => v !== null && v !== undefined && v !== '';
+    for (const [k, label] of [['shakers', 'Number of shale shakers'], ['shaker_idle_power', 'Shaker power'],
+                              ['shaker_liquid_residence', 'Shaker mud residence time'], ['shaker_cuttings_residence', 'Shaker cuttings residence time']])
+      if (given(en[k]) && !(Number(en[k]) >= 0)) errs.push(`${label} must not be negative.`);
+    for (const [k, label] of [['shaker_capacity', 'Shaker capacity'], ['shaker_g_force', 'Shaker G-force'], ['shaker_frequency', 'Shaker vibration frequency']])
+      if (given(en[k]) && !(Number(en[k]) > 0)) errs.push(`${label} must be positive.`);
+    for (const [k, label] of CENTRIFUGE_NONNEG) if (given(en[k]) && !(Number(en[k]) >= 0)) errs.push(`${label} must not be negative.`);
+    for (const [k, label] of CENTRIFUGE_POS) if (given(en[k]) && !(Number(en[k]) > 0)) errs.push(`${label} must be positive.`);
+    if (given(en.centrifuge_fines) && !(Number(en.centrifuge_fines) <= 1)) errs.push('Centrifuge fines fraction must be between 0 and 1.');
+    if (given(en.centrifuge_pond_radius) && given(en.centrifuge_bowl_radius) && Number(en.centrifuge_pond_radius) > Number(en.centrifuge_bowl_radius))
+      errs.push('The centrifuge pond radius cannot exceed the bowl radius.');
+    const th = cfg.parameters.thermal || {};
+    if (given(th.cuttings_diameter) && !(Number(th.cuttings_diameter) > 0)) errs.push('Cuttings diameter must be positive.');
+    if (given(th.cuttings_c0) && !(Number(th.cuttings_c0) > 0)) errs.push('Cuttings distribution coefficient C0 must be positive.');
     const m = { ...DEFAULTS.motor, ...(cfg.parameters.motor || {}) };
     if (m.enabled) {
       const v = (k) => num(m[k], DEFAULTS.motor[k]);

@@ -140,9 +140,18 @@ export class Session {
     if (sim.hydraulics) {
       const ls = sim.hydraulics.lossSplit(), lag = e.time - sim.hydLast.t;
       for (const k of HYD_ENERGY) e['h_' + k] += (k === 'pump' ? ls.spp : ls[k]) * ls.q * lag;
+      e.shakers_idle += sim.shakers[1] * lag;
+      e.shakers_load += sim.shakers[2] * lag;
+      e.centrifuge_idle += sim.centrifuge[1] * lag;
+      e.centrifuge_bowl += sim.centrifuge[2] * lag;
+      e.centrifuge_conveyor += sim.centrifuge[3] * lag;
     }
+    const ts = sim.thermal ? sim.thermal.state() : null;
     const p = sim.params.energy;
-    return { ...e, pump_efficiency: p.pump_efficiency, regen_efficiency: p.regen_efficiency,
+    return { ...e, shakers_online: sim.shakers[0], shakers_count: Math.round(p.shakers), shaker_capacity: p.shaker_capacity,
+             centrifuges_online: sim.centrifuge[0], cuttings_surface: sim.cuttingsSurface,
+             cuttings_in_hole: ts ? ts.cuttings_in_hole : null, cuttings_lag: ts && Number.isFinite(ts.cuttings_lag) ? ts.cuttings_lag : null,
+             q_out: sim.hydraulics ? sim.hydraulics.state().q_out : 0, pump_efficiency: p.pump_efficiency, regen_efficiency: p.regen_efficiency,
              bit_diameter: sim.wellbore.hole_diameter, has_motor: !!sim.params.motor.enabled };
   }
 
