@@ -47,10 +47,13 @@ def _script(kind):
 def runs(request, tmp_path_factory):
     cfg, script = _case(request.param), _script(request.param)
     sim = config.build(cfg)
-    py, sim.energy_steps = [], []
+    py, sim.energy_steps, sim.cuttings_steps = [], [], []
     for s in script:
         py.append(sim.step(s['duration'], **s['inputs']))
         sim.energy_steps.append(sim.energy())
+        th = sim.thermal
+        sim.cuttings_steps.append(None if th is None else dict(in_hole=th.state()['cuttings_in_hole'], lag=th.cuttings_lag(),
+                                                                drilled=th.cuttings_drilled, v_slip=th.v_slip))
     path = tmp_path_factory.mktemp('lite') / 'scenario.json'
     path.write_text(json.dumps(dict(config=cfg, script=script)))
     out = subprocess.run([NODE, str(ROOT / 'lite' / 'tests' / 'run_scenario.mjs'), str(path)],
@@ -110,6 +113,19 @@ def test_energy_matches(runs):
         b = np.array([e.get(k, np.nan) for e in js['energy']])
         scale = max(np.abs(a).max(), 1e-3)
         lite_check(np.max(np.abs(a - b)) <= 1e-6 * scale, f'energy {k}: max |diff| {np.max(np.abs(a - b)):.3g}')
+
+
+def test_cuttings_transport_matches(runs):
+    """Cuttings in the annulus (thermal model, spec 10.8): drilled, in the hole, lag, slip."""
+    sim, js = runs[0], _js(runs)
+    lite_check('cuttings' in js, 'browser engine reports no cuttings')
+    if sim.thermal is None:
+        assert all(c is None for c in js['cuttings'])
+        return
+    assert sim.cuttings_steps[-1]['drilled'] > 0
+    for a, b in zip(sim.cuttings_steps, js['cuttings']):
+        for k in a:
+            lite_check(abs(a[k] - b[k]) <= 1e-6 * max(abs(a[k]), 1e-3), f'cuttings {k}: {a[k]} vs {b[k]}')
 
 
 def test_script_drills(runs):

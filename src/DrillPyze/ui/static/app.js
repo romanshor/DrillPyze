@@ -25,7 +25,7 @@ const UNITS = {
     slow_speed: ['mm/s', 1e-3], inertia: ['kg·m²', 1], k_rop: ['(m/h)/(kN·rpm)', (1 / 3600) / (1e3 * RPM)], stress: ['MPa', 1e6],
     modulus: ['GPa', 1e9], pgrad: ['kPa/m', 1e3], flow: ['L/min', 1 / 60000], tgrad: ['°C/km', 1e-3], per_temp: ['1/°C', 1],
     temp: ['°C', 1], dtemp: ['°C', 1], yp: ['Pa', 1], area: ['mm²', 1e-6], pressure: ['MPa', 1e6], ecd: ['kg/m³', 1],
-    kp: ['N·m·s', 1], ki: ['N·m', 1], rev_vol: ['rev/L', 1000],
+    kp: ['N·m·s', 1], ki: ['N·m', 1], rev_vol: ['rev/L', 1000], power: ['kW', 1e3],
   },
   field: {
     length: ['ft', 0.3048], depth: ['ft', 0.3048], diameter: ['in', 0.0254], density: ['ppg', 119.826427],
@@ -33,7 +33,7 @@ const UNITS = {
     rop: ['ft/h', 0.3048 / 3600], slow_speed: ['in/s', 0.0254], inertia: ['lbm·ft²', 0.0421401],
     k_rop: ['(ft/h)/(klbf·rpm)', (0.3048 / 3600) / (4448.2216 * RPM)], stress: ['psi', 6894.7573], modulus: ['Mpsi', 6894757.3], pgrad: ['psi/ft', 6894.7573 / 0.3048],
     flow: ['gpm', 6.30901964e-5], tgrad: ['°F/100 ft', (5 / 9) / 30.48], per_temp: ['1/°F', 1.8], temp: ['°F', 5 / 9], dtemp: ['°F', 5 / 9], yp: ['lbf/100 ft²', 0.4788026], area: ['in²', 6.4516e-4], pressure: ['psi', 6894.7573], ecd: ['ppg', 119.826427], kp: ['ft·lbf·s', 1.3558179], ki: ['ft·lbf', 1.3558179],
-    rev_vol: ['rev/gal', 1 / 3.785411784e-3],
+    rev_vol: ['rev/gal', 1 / 3.785411784e-3], power: ['hp', 745.69987],
   },
 };
 // kinds whose unit does not change between systems: [label, SI per display unit]
@@ -204,6 +204,8 @@ const SECTIONS = [
       ['fluid.thermal_conductivity', 'Mud conductivity', 'cond'],
       ['fluid.thermal_expansion', 'Mud thermal expansion', 'per_temp'],
       ['parameters.thermal.dx', 'Thermal cell length', 'length'],
+      ['parameters.thermal.cuttings_diameter', 'Cuttings size', 'diameter', { hint: 'Equivalent sphere; sets how fast cuttings settle through the mud' }],
+      ['parameters.thermal.cuttings_c0', 'Cuttings distribution coefficient C₀', 'none', { hint: 'Drift flux: cuttings rise at C₀ × mud velocity − slip (1.0 by default)' }],
     ] },
   { title: 'Top drive and controller',
     fields: [
@@ -228,10 +230,27 @@ const SECTIONS = [
       ['display.frac_density', 'Fracture pressure (equivalent density)', 'density', { live: true }],
     ] },
   { title: 'Energy',
-    note: () => 'Used by the energy panel; change them at any time. The mud pumps draw SPP·Q / η from their drive; a hybrid rig with a regenerative drive could store η times the braking of the top drive and the drawworks.',
+    note: () => 'Used by the energy panel. The efficiencies apply at once: the mud pumps draw SPP·Q / η from their drive, and a hybrid rig with a regenerative drive could store η times the braking of the top drive and the drawworks. The shale shakers run on the returns: each running shaker draws its empty-deck power, and the mud and cuttings on the decks add the energy of the vibration they absorb. The centrifuges spin their feed up to the bowl speed and convey the fines out.',
     fields: [
       ['parameters.energy.pump_efficiency', 'Pump efficiency η_pump', 'none', { live: true, hint: 'Mechanical and volumetric, 0 to 1 (0.9 = 90 %)' }],
       ['parameters.energy.regen_efficiency', 'Regeneration efficiency η_regen', 'none', { live: true, hint: 'Braking energy stored by a regenerative drive, 0 to 1' }],
+      ['parameters.energy.shakers', 'Shale shakers in service', 'none', { hint: 'As many run as the returns need; 0 leaves them out' }],
+      ['parameters.energy.shaker_capacity', 'Capacity per shaker', 'flow', { hint: 'Returns one shaker handles (500 gpm by default)' }],
+      ['parameters.energy.shaker_idle_power', 'Power per shaker, empty deck', 'power', { hint: 'Vibrator motors, bearings and basket at the operating G-force' }],
+      ['parameters.energy.shaker_g_force', 'Shaker G-force', 'none', { hint: 'Deck acceleration in g' }],
+      ['parameters.energy.shaker_frequency', 'Vibration frequency', 'hz', { hint: '30 Hz for 1800 rpm vibrator motors' }],
+      ['parameters.energy.shaker_liquid_residence', 'Mud residence on the decks', 's', { hint: 'Mud on the decks = return rate × this time' }],
+      ['parameters.energy.shaker_cuttings_residence', 'Cuttings residence on the decks', 's', { hint: 'Time to convey cuttings off the screens' }],
+      ['parameters.energy.centrifuges', 'Centrifuges in service', 'none', { hint: 'Run while the returns flow; 0 leaves them out' }],
+      ['parameters.energy.centrifuge_feed', 'Centrifuge feed rate', 'flow', { hint: 'Per centrifuge (150 gpm by default)' }],
+      ['parameters.energy.centrifuge_speed', 'Centrifuge bowl speed', 'rpm'],
+      ['parameters.energy.centrifuge_bowl_radius', 'Bowl radius', 'diameter'],
+      ['parameters.energy.centrifuge_pond_radius', 'Pond (overflow) radius', 'diameter', { hint: 'The mud leaves the bowl here, spun up to the bowl speed' }],
+      ['parameters.energy.centrifuge_beach_length', 'Beach length', 'diameter', { hint: 'Conical section the conveyor drags the solids up' }],
+      ['parameters.energy.centrifuge_beach_friction', 'Solids friction on the beach', 'none'],
+      ['parameters.energy.centrifuge_bowl_idle_power', 'Bowl drive power, empty', 'power', { hint: 'Windage, bearings and motor losses' }],
+      ['parameters.energy.centrifuge_conveyor_idle_power', 'Conveyor drive power, empty', 'power', { hint: 'Scroll gearbox, bearings and motor losses' }],
+      ['parameters.energy.centrifuge_fines', 'Fines reaching the centrifuge', 'none', { hint: 'Fraction of the cuttings that pass the shakers, 0 to 1' }],
     ] },
   { title: 'Numerics',
     fields: [
@@ -1186,7 +1205,7 @@ function wireDemo() {
   document.addEventListener('fullscreenchange', () => { if (state.demoFs && !document.fullscreenElement) setDemo(false); });
 }
 
-// version under the title: "1.1 (v1.1.0)" and "Released 2026-11-18"
+// version under the title: "1.2 (v1.2.0)" and "Released 2026-11-29"
 function showVersion(d) {
   if (!d.version) return;
   const el = $('version');

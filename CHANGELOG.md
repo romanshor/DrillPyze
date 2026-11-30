@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0 (2026-11-29)
+
+Adds the solids-control equipment and the cuttings lag to the energy accounting. The mechanics, hydraulics and temperatures are unchanged, so every case gives the same results as in 1.1.0 apart from the new energy terms.
+
+**Solids control and cuttings lag in the energy accounting** (physics spec revision 5; derivation §11.5–11.6).
+
+- **Cuttings transport.** The thermal model carries the cuttings up the annulus in its own cells, with the drift-flux velocity C₀·Q/A less the settling velocity along the hole (Clift–Gauvin drag, 3 mm cuttings and C₀ = 1.0 by default). Each cell is integrated exactly, so mass is conserved and a pulse arrives at the bottoms-up lag on average. Cuttings the mud cannot lift wait where they are. New thermal fields `cuttings_diameter` and `cuttings_c0`; `cuttings_out`, `cuttings_in_hole` and `cuttings_lag` in the thermal state. The solids-control equipment sees the cuttings when they reach surface (as drilled without the thermal model).
+- **Decanting centrifuges.** The bowl drive supplies ρQ(Ωr_pond)² to spin the feed up, plus the solids at the bowl radius. The conveyor drags the fines up the beach against friction in the centrifugal field. Both drives also have idle power. Defaults are one 14 in centrifuge at 3200 rpm, fed 150 gpm: 43 kW for Well A. New `centrifuge_*` fields in `parameters.energy`; `centrifuge_idle`, `centrifuge_bowl` and `centrifuge_conveyor` in `Simulation.energy()`; `centrifuge` in `DrillPyze.energy.flows`.
+- **Energy panel.** *Centrifuge* is a second solids-control input to the Sankey diagram. A *Solids control* tile sums the shakers and centrifuge, and a *Cuttings at the shakers* tile shows the rate, the bottoms-up lag and the cuttings in the annulus.
+
+**Shale shakers in the energy accounting**.
+- As many shakers run as the return flow needs (3 in service, 500 gpm each, by default). Each running shaker draws its empty-deck power (4 kW). The mud and cuttings on the decks add, at most, the kinetic energy of the deck's vibration they lose every cycle: ½(Gg/ω)²f per kg on the decks, at 6.5 G and 30 Hz by default. The decks hold the returns for 3 s and the cuttings, drilled at the ROP, for 15 s.
+- New fields in `parameters.energy` and in the case panel's *Energy* section; `EnergyParameters.shaker_power`; `shakers_idle` and `shakers_load` in `Simulation.energy()`, and `shakers` in `DrillPyze.energy.flows`.
+- Energy panel: *Shale shakers* is an input to the Sankey diagram, flowing to *Shaker motors and baskets* and *Vibrating mud and cuttings* (*Shaker losses* on a phone). A tile shows how many shakers run, and the power-over-time plot has a shaker series.
+- For Well A, two of the three shakers run at 528 gpm: 8.0 kW with empty decks, plus 0.2 kW for the load.
+
 ## 1.1.0 (2026-11-18)
 
 Adds energy accounting to the Python model and DrillPyze Lite (physics spec revision 4; derivation §11): where the power goes, in real time, and how much a hybrid rig could recover by regenerative braking. The accumulators change no state, so every case gives the same results as in 1.0.0.

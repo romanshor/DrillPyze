@@ -258,7 +258,18 @@ class Session:
             lag = e['time'] - sim._hyd_last['t']
             for k in HYD_ENERGY:
                 e[f'h_{k}'] += (ls['spp'] if k == 'pump' else ls[k]) * ls['q'] * lag
+            e['shakers_idle'] += sim.shakers[1] * lag
+            e['shakers_load'] += sim.shakers[2] * lag
+            for i, k in enumerate(('centrifuge_idle', 'centrifuge_bowl', 'centrifuge_conveyor')):
+                e[k] += sim.centrifuge[i + 1] * lag
         p = sim.params.energy
+        ts = sim.thermal.state() if sim.thermal is not None else None
+        lag_c = ts['cuttings_lag'] if ts is not None else None
+        e.update(centrifuges_online=int(sim.centrifuge[0]), cuttings_surface=float(sim.cuttings_surface),
+                 cuttings_in_hole=ts['cuttings_in_hole'] if ts is not None else None,
+                 cuttings_lag=lag_c if lag_c is not None and np.isfinite(lag_c) else None)
+        e.update(shakers_online=int(sim.shakers[0]), shakers_count=int(round(p.shakers)),
+                 shaker_capacity=p.shaker_capacity, q_out=float(sim.hydraulics.state()['q_out']) if sim.hydraulics else 0.0)
         e.update(pump_efficiency=p.pump_efficiency, regen_efficiency=p.regen_efficiency,
                  bit_diameter=float(sim.wellbore.hole_diameter), has_motor=bool(sim.params.motor.enabled))
         return e

@@ -106,6 +106,11 @@ class Simulation:
         self.surf = np.full(720, self.sc[K.S_HOLED])
         self.en = np.zeros(K.N_EN)                 # energy accumulators (J), see kernel EN_*
         self.en_hyd = dict.fromkeys(HYD_ENERGY, 0.0)   # hydraulic energy (J) by where it goes
+        self.en_shakers = [0.0, 0.0]               # shale shakers (J): empty decks, load on them
+        self.shakers = (0, 0.0, 0.0)               # shakers running, their power (W): empty decks, load
+        self.en_centrifuge = [0.0, 0.0, 0.0]       # centrifuges (J): idle, bowl load, conveyor load
+        self.centrifuge = (0, 0.0, 0.0, 0.0)       # centrifuges running, their power (W)
+        self.cuttings_surface = 0.0                # kg/s of cuttings reaching the shakers
         self._bit_depth0 = bit_depth
         self._geom_bitd = None
         self._qs_c = None
@@ -142,7 +147,7 @@ class Simulation:
         # circulating-system hydraulics (ch. 7 losses + single-phase drift flux, Wang et al. 2023)
         self.hydraulics = None
         self._hyd_records = []
-        self._hyd_last = dict(t=0.0, q=0.0, dpint=0.0)
+        self._hyd_last = dict(t=0.0, q=0.0, dpint=0.0, hole=float(self.sc[K.S_HOLED]))
         if p.hydraulics.enabled:
             from .hydraulics import WellboreHydraulics
             self.hydraulics = WellboreHydraulics(self.wellbore, g, self.fluid, p.hydraulics,
@@ -451,12 +456,27 @@ class Simulation:
         dp_motor = (dpint - self._hyd_last['dpint']) / dt
         hs = self.hydraulics.advance(dt, self._hyd_last['q'], q1, self.sc[K.S_BITD], self.sc[K.S_HOLED],
                                      dp_motor=dp_motor)
-        self._hyd_last = dict(t=t, q=q1, dpint=dpint)
+        hole = float(self.sc[K.S_HOLED])
+        drilled = max(hole - self._hyd_last['hole'], 0.0)
+        self._hyd_last = dict(t=t, q=q1, dpint=dpint, hole=hole)
         self._hyd_records.append(dict(time=t, **hs))
         # hydraulic energy over the interval: each pressure drop times the pump rate
         ls = self.hydraulics.loss_split()
         for k in HYD_ENERGY:
             self.en_hyd[k] += (ls['spp'] if k == 'pump' else ls[k]) * ls['q'] * dt
+        # solids control on the returns (sec. 11.5, 11.6): the cuttings reaching surface come from
+        # the thermal model's drift-flux transport, else (no thermal model) as they are drilled
+        if self.thermal is not None:
+            self.cuttings_surface = self.thermal.cuttings_out
+        else:
+            self.cuttings_surface = self.cuttings_density() * self.hole_area() * drilled / dt
+        ep, q_ret = self.params.energy, max(hs['q_out'], 0.0)
+        self.shakers = ep.shaker_power(q_ret, self.fluid.density, self.cuttings_surface)
+        self.en_shakers[0] += self.shakers[1] * dt
+        self.en_shakers[1] += self.shakers[2] * dt
+        self.centrifuge = ep.centrifuge_power(q_ret, self.fluid.density, self.cuttings_surface)
+        for i in range(3):
+            self.en_centrifuge[i] += self.centrifuge[i + 1] * dt
 
     def _slow_tick(self):
         """Called every ~1 s of simulated time at fixed step counts (pause/resume exact)."""
@@ -678,6 +698,14 @@ class Simulation:
                        if self.hydraulics is not None else {}),
                     **(self.motor_state() if self.params.motor.enabled else {}))
 
+    def hole_area(self):
+        """Cross-section of the hole the bit drills (m2)."""
+        return 0.25 * np.pi * self.wellbore.hole_diameter ** 2
+
+    def cuttings_density(self):
+        """Density of the cuttings (kg/m3): the formation's rock, else 2650."""
+        return float(self.formation.rock_density) if self.formation is not None else 2650.0
+
     def energy(self):
         """
         Energy accounting (J, docs/derivation sec. 11), cumulative since the start:
@@ -690,6 +718,10 @@ class Simulation:
           (``friction_*``, ``damping_*``);
         * hydraulic: pump work SPP Q (``h_pump``) and where it goes (``h_surface``,
           ``h_string``, ``h_motor``, ``h_nozzles``, ``h_annulus``, ``h_other``);
+        * shale shakers: electrical energy with empty decks (``shakers_idle``) and to vibrate
+          the returns and cuttings on them (``shakers_load``);
+        * centrifuges: idle bowls and conveyors (``centrifuge_idle``), spinning up the feed
+          and solids (``centrifuge_bowl``) and conveying the solids (``centrifuge_conveyor``);
         * stored now: kinetic and strain energy of the string's dynamic state (``store_torsion``,
           ``store_axial``) and of the top drive (``store_top_drive``).
 
@@ -700,6 +732,8 @@ class Simulation:
         h = g.dx
         out = dict(time=float(self.sc[K.S_T]), **{k: float(v) for k, v in zip(K.EN_NAMES, self.en)})
         out.update({f'h_{k}': float(v) for k, v in self.en_hyd.items()})
+        out['shakers_idle'], out['shakers_load'] = (float(v) for v in self.en_shakers)
+        out['centrifuge_idle'], out['centrifuge_bowl'], out['centrifuge_conveyor'] = (float(v) for v in self.en_centrifuge)
         out['store_torsion'] = float(np.sum(h * (0.5 * self.mt * self.w ** 2 + 0.5 * self.tau ** 2 / self.Kt)))
         out['store_axial'] = float(np.sum(h * (0.5 * self.ma * self.v ** 2 + 0.5 * self.qd ** 2 / self.Ka)))
         out['store_top_drive'] = float(0.5 * self.params.top_drive.inertia * self.sc[K.S_WTD] ** 2)

@@ -58,6 +58,8 @@ class ThermalParameters:
     inlet_temperature: float = 30.0 # default mud inlet temperature (C)
     max_dt: float = 2.0             # s, largest thermal time step
     gs_iterations: int = 3          # fluid / formation coupling iterations per step
+    cuttings_diameter: float = 0.003  # m, equivalent sphere diameter of the cuttings (10.8)
+    cuttings_c0: float = 1.0          # drift-flux distribution coefficient C0 for the cuttings
 
 
 def _h(Q, A, Dh, fluid):
@@ -104,6 +106,55 @@ def _solve_layer(T, rc_vol, g, g_in, T_in_side, g_out, T_far, dt):
     T[m - 1] = d[m - 1] / b[m - 1]
     for i in range(m - 2, -1, -1):
         T[i] = (d[i] - c[i] * T[i + 1]) / b[i]
+
+
+def settling_velocity(d, rho_p, rho_f, mu):
+    """
+    Terminal settling velocity (m/s) of a sphere of diameter ``d`` and density ``rho_p`` in a
+    fluid of density ``rho_f`` and viscosity ``mu``, with the Clift-Gauvin drag coefficient
+    C_D = 24/Re (1 + 0.15 Re^0.687) + 0.42 / (1 + 42500 Re^-1.16), solved by bisection
+    below the Stokes velocity (the drag is never below Stokes drag).
+    """
+    if d <= 0 or rho_p <= rho_f or mu <= 0:
+        return 0.0
+    g = units.G
+    w = (rho_p - rho_f) * g * d / 6.0               # buoyant weight / (pi d^2 / 4), divided by 4
+    lo, hi = 0.0, (rho_p - rho_f) * g * d * d / (18.0 * mu)
+    for _ in range(80):
+        v = 0.5 * (lo + hi)
+        re = rho_f * v * d / mu
+        cd = 24.0 / re * (1.0 + 0.15 * re ** 0.687) + 0.42 / (1.0 + 42500.0 * re ** -1.16)
+        # drag minus buoyant weight, both divided by pi d^2 / 4:  cd rho v^2 / 2 - (2/3) d (rho_p - rho_f) g
+        if 0.5 * cd * rho_f * v * v > 4.0 * w:
+            hi = v
+        else:
+            lo = v
+    return 0.5 * (lo + hi)
+
+
+@njit(cache=True)
+def _cuttings_step(dt, M, v, dx, jb, nb, src):
+    """
+    One upwind step of the cuttings mass M (kg per cell) moving up the annulus at v (m/s,
+    >= 0, zero below the bit), with ``src`` (kg/s) entering the bottom cell.  Each cell is
+    integrated exactly as a well-mixed cell with rate k = v/dx and the inflow from below
+    held steady over the step: M' = M e^(-k dt) + (I/(k dt))(1 - e^(-k dt)), so its mean
+    residence time is dx/v at any time step (backward Euler would add dt per cell) and
+    mass is conserved exactly.  Returns the mass rate leaving the top cell (kg/s).
+    """
+    n = M.shape[0]
+    inflow = 0.0                     # kg entering the cell over the step
+    for j in range(n - 1, -1, -1):
+        k = v[j] / dx[j] if j <= jb else 0.0
+        I = inflow + (src * dt if j == nb else 0.0)
+        m0 = M[j]
+        if k * dt > 1e-12:
+            e = np.exp(-k * dt)
+            M[j] = m0 * e + I / (k * dt) * (1.0 - e)
+        else:
+            M[j] = m0 + I
+        inflow = m0 + I - M[j]
+    return inflow / dt
 
 
 @njit(cache=True)
@@ -184,6 +235,11 @@ class WellboreThermal:
         self.T_ds = tf.copy()
         self.T_ann = tf.copy()
         self.T_f = np.repeat(tf[:, None], params.n_radial, axis=1)
+        # cuttings in the annulus (10.8): mass per cell, and totals since the start
+        self.M_cut = np.zeros(len(self.dx))
+        self.cuttings_out = 0.0          # kg/s reaching surface, mean over the last advance
+        self.cuttings_drilled = 0.0      # kg entered at the bottom since the start
+        self.cuttings_returned = 0.0     # kg reached surface since the start
         if initial not in ('geothermal',):
             raise ValueError('initial must be "geothermal"')
         self.q_formation = 0.0
@@ -278,6 +334,9 @@ class WellboreThermal:
         self.rc_vol, self.g_rad, self.g_out = rc_vol, g_rad, g_out
         self.jb = int(min(np.searchsorted(self.x_top, bit_depth, side='right') - 1, n - 1))
         self.nb = n - 1
+        # drift flux of the cuttings (10.8): slip along the axis, cos(inclination) of each cell
+        self.cos_inc = np.asarray(wb.survey.tangent(mid)[:, 2], dtype=float)
+        self.v_slip = settling_velocity(self.p.cuttings_diameter, self.formation.rock_density, fl.density, fl.viscosity)
 
     # ------------------------------------------------------------ growth
     def _grow(self, hole_depth, rop, dt):
@@ -300,6 +359,8 @@ class WellboreThermal:
             self.T_ds = np.append(self.T_ds, self.T_ds[-1])
             self.T_ann = np.append(self.T_ann, self.T_ann[-1])
             self.T_f = np.vstack([self.T_f, self.T_f[-1:]])
+            self.M_cut[-1] *= 0.5                              # the halves share the cuttings
+            self.M_cut = np.append(self.M_cut, self.M_cut[-1])
 
     # ---------------------------------------------------------- pressure
     def _pressure(self):
@@ -337,6 +398,7 @@ class WellboreThermal:
         dt = duration / nsub
         fl, fm = self.fluid, self.formation
         hole0 = self.hole_depth
+        out = 0.0
         for k in range(nsub):
             h_k = hole0 + (hole - hole0) * (k + 1) / nsub
             self._grow(h_k, rop, dt)
@@ -351,10 +413,37 @@ class WellboreThermal:
                 self.T_ds, self.T_ann, self.T_f, self.C_ds, self.C_ann, self.G_ds, self.G_w,
                 self.rc_vol, self.g_rad, self.g_out, self.T_far, self.p.gs_iterations)
             self.q_cuttings = q_cut_g * (T_cut - self.T_ann[self.nb])
+            # cuttings: drilled into the bottom cell, carried up at the drift-flux velocity
+            m_cut = fm.rock_density * A_hole * max(rop, 0.0) if on_bottom else 0.0
+            o = _cuttings_step(dt, self.M_cut, self.cuttings_velocity(), self.dx, self.jb, self.nb, m_cut)
+            out += o * dt
+            self.cuttings_drilled += m_cut * dt
             self.time += dt
+        self.cuttings_out = out / duration if duration > 0 else 0.0
+        self.cuttings_returned += out
         self.hole_depth = hole
         self._pressure()
         return self.state()
+
+    def cuttings_velocity(self):
+        """
+        Cuttings velocity up the annulus (m/s) per cell, drift flux (10.8):
+        v_c = C0 Q / A_ann - v_slip cos(inc), not below zero (cuttings the mud cannot lift
+        wait where they are), and zero below the bit, where the mud does not flow.
+        """
+        n = len(self.dx)
+        Q = abs(self.flow_rate)
+        u = np.where(self.A_ann > 0, Q / np.where(self.A_ann > 0, self.A_ann, 1.0), 0.0)
+        v = np.maximum(self.p.cuttings_c0 * u - self.v_slip * self.cos_inc, 0.0)
+        v[np.arange(n) > self.jb] = 0.0
+        return v
+
+    def cuttings_lag(self):
+        """Time (s) for cuttings to rise from the bit to surface at the present velocities."""
+        v = self.cuttings_velocity()[:self.jb + 1]
+        if np.any(v <= 0):
+            return float('inf')
+        return float(np.sum(self.dx[:self.jb + 1] / v))
 
     # ------------------------------------------------------------- output
     def state(self):
@@ -365,7 +454,9 @@ class WellboreThermal:
         return dict(time=self.time, t_bit=float(self.T_ann[self.jb]), t_ds_bit=float(self.T_ds[self.jb]),
                     t_out=float(self.T_ann[0]), t_in=self.inlet_temperature,
                     t_rock=float(self.formation.temperature(self.wellbore.survey.tvd_at([self.hole_depth])[0])),
-                    p_bh=float(self.p_bh), ecd=float(self.ecd), flow_rate=self.flow_rate)
+                    p_bh=float(self.p_bh), ecd=float(self.ecd), flow_rate=self.flow_rate,
+                    cuttings_out=float(self.cuttings_out), cuttings_in_hole=float(np.sum(self.M_cut)),
+                    cuttings_lag=self.cuttings_lag())
 
     def profiles(self):
         """Temperature profiles per cell (DataFrame): drillstring, annulus, wall and far field."""
