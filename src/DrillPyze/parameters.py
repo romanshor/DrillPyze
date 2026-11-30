@@ -3,6 +3,7 @@ Model parameters (SI).  Defaults are order-of-magnitude placeholders; friction
 and damping are meant to be calibrated against field data.
 """
 
+import math
 from dataclasses import dataclass, field, asdict, replace
 
 from .thermal import ThermalParameters
@@ -149,13 +150,90 @@ class MotorParameters:
 @dataclass
 class EnergyParameters:
     """
-    Efficiencies for the energy accounting (docs/derivation sec. 11); they do not
-    change the physics.  The pumps' drive power is SPP Q / pump_efficiency; braking
-    by the top drive and the drawworks could be recovered at regen_efficiency by a
-    hybrid rig's regenerative drives.
+    Energy accounting (docs/derivation sec. 11); none of it changes the physics.
+
+    The pumps' drive power is SPP Q / pump_efficiency; braking by the top drive and the
+    drawworks could be recovered at regen_efficiency by a hybrid rig's regenerative drives.
+
+    Shale shakers (sec. 11.5): ``shakers`` are in service, each handling up to
+    ``shaker_capacity`` (m3/s) of returns; as many run as the return flow needs.  Each
+    running shaker draws ``shaker_idle_power`` (W) with an empty deck (vibrator motor and
+    bearing losses, basket damping).  The mud and cuttings on the decks add the kinetic
+    energy of the vibration that an inelastic load loses every cycle,
+    kappa = (G g / omega)^2 f / 2 per kg on the deck, with the deck holding the returns
+    for ``shaker_liquid_residence`` (s) and the cuttings for ``shaker_cuttings_residence`` (s).
+
+    Decanting centrifuges (sec. 11.6): ``centrifuges`` in service, each fed
+    ``centrifuge_feed`` (m3/s) from the returns while they flow.  The bowl, at
+    ``centrifuge_speed`` (rad/s), draws ``centrifuge_bowl_idle_power`` (W, windage, bearings,
+    motor) and spins the feed up to the pond radius and the solids to the bowl radius:
+    rho Q (omega r_pond)^2 + m_s (omega r_bowl)^2.  The conveyor (scroll) draws
+    ``centrifuge_conveyor_idle_power`` and drags the solids up the beach against the
+    centrifugal field: m_s mu omega^2 r_bowl L_beach.  The solids fed are the fraction
+    ``centrifuge_fines`` of the cuttings reaching surface that pass the shakers, in
+    proportion to the share of the returns fed.
     """
     pump_efficiency: float = 0.9
     regen_efficiency: float = 0.9
+    shakers: float = 3.0
+    shaker_capacity: float = 0.0315451          # m3/s, 500 gpm per shaker
+    shaker_idle_power: float = 4000.0           # W per running shaker
+    shaker_g_force: float = 6.5                 # deck acceleration, multiples of g
+    shaker_frequency: float = 30.0              # Hz (1800 rpm vibrators)
+    shaker_liquid_residence: float = 3.0        # s
+    shaker_cuttings_residence: float = 15.0     # s
+    centrifuges: float = 1.0
+    centrifuge_feed: float = 0.00946353         # m3/s, 150 gpm per centrifuge
+    centrifuge_speed: float = 335.103           # rad/s, 3200 rpm
+    centrifuge_bowl_radius: float = 0.178       # m (14 in bowl)
+    centrifuge_pond_radius: float = 0.14        # m, liquid overflow radius
+    centrifuge_beach_length: float = 0.35       # m, conical beach the scroll drags solids up
+    centrifuge_beach_friction: float = 0.5      # solids-on-steel friction coefficient
+    centrifuge_bowl_idle_power: float = 15000.0      # W per centrifuge
+    centrifuge_conveyor_idle_power: float = 3000.0   # W per centrifuge
+    centrifuge_fines: float = 0.1               # fraction of the cuttings that pass the shakers
+
+    def shakers_online(self, q):
+        """Shakers running for a return flow ``q`` (m3/s): enough to handle it, at most all."""
+        n = int(round(self.shakers))
+        if n <= 0 or q <= 0.01 * self.shaker_capacity:
+            return 0
+        return min(n, int(math.ceil(q / self.shaker_capacity - 1e-9)))
+
+    def shaker_load_coefficient(self):
+        """Power (W) per kg on a vibrating deck: (G g / omega)^2 f / 2."""
+        w = 2.0 * math.pi * self.shaker_frequency
+        return 0.5 * (self.shaker_g_force * 9.80665 / w) ** 2 * self.shaker_frequency
+
+    def shaker_power(self, q, rho, m_cuttings):
+        """
+        Shale shakers' power (W) for return flow ``q`` (m3/s) of density ``rho`` (kg/m3)
+        carrying ``m_cuttings`` (kg/s) of cuttings: (running shakers, empty-deck power,
+        load power).
+        """
+        n = self.shakers_online(q)
+        if n == 0:
+            return 0, 0.0, 0.0
+        load = self.shaker_load_coefficient() * (rho * q * self.shaker_liquid_residence
+                                                 + m_cuttings * self.shaker_cuttings_residence)
+        return n, float(n * self.shaker_idle_power), float(load)
+
+    def centrifuge_power(self, q, rho, m_cuttings):
+        """
+        Centrifuges' power (W) for return flow ``q`` (m3/s) of density ``rho`` carrying
+        ``m_cuttings`` (kg/s) of cuttings to the shakers: (running, idle power of bowls and
+        conveyors, bowl load, conveyor load).  They run while the returns flow.
+        """
+        n = int(round(self.centrifuges))
+        if n <= 0 or q <= 0.01 * self.shaker_capacity:
+            return 0, 0.0, 0.0, 0.0
+        feed = min(n * self.centrifuge_feed, q)
+        m_s = self.centrifuge_fines * max(m_cuttings, 0.0) * feed / q
+        w = self.centrifuge_speed
+        bowl = rho * feed * (w * self.centrifuge_pond_radius) ** 2 + m_s * (w * self.centrifuge_bowl_radius) ** 2
+        conveyor = m_s * self.centrifuge_beach_friction * w * w * self.centrifuge_bowl_radius * self.centrifuge_beach_length
+        idle = n * (self.centrifuge_bowl_idle_power + self.centrifuge_conveyor_idle_power)
+        return n, float(idle), float(bowl), float(conveyor)
 
 
 @dataclass

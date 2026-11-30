@@ -183,7 +183,7 @@ table.grid .del { border: 0; background: none; color: var(--steel); cursor: poin
 
 /* ------------------------------------------------------------ energy panel */
 section.energy {
-  --e-mud: #1f6fb2; --e-rot: #c97a12; --e-ax: #2f8a5b; --e-heat: #b8473a; --e-store: #7d6bb0; --e-regen: #0e8c8c; --e-motor: #4a5fc1;
+  --e-mud: #1f6fb2; --e-rot: #c97a12; --e-ax: #2f8a5b; --e-heat: #b8473a; --e-store: #7d6bb0; --e-regen: #0e8c8c; --e-motor: #4a5fc1; --e-equip: #8a6a2e; --e-equip2: #b0894a;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px 14px; display: grid; gap: 10px; min-width: 0;
 }
 .energy-head { padding: 0 0 2px; flex-wrap: wrap; gap: 10px 16px; }
@@ -195,7 +195,7 @@ section.energy {
 .e-tile .v { font: 600 24px/1.15 var(--font-cond); }
 .e-tile .s { font-size: 12.5px; line-height: 1.35; color: var(--steel); }
 .e-tile.mud { border-color: var(--e-mud); } .e-tile.rot { border-color: var(--e-rot); } .e-tile.heat { border-color: var(--e-heat); }
-.e-tile.regen { border-color: var(--e-regen); } .e-tile.ax { border-color: var(--e-ax); }
+.e-tile.regen { border-color: var(--e-regen); } .e-tile.ax { border-color: var(--e-ax); } .e-tile.equip { border-color: var(--e-equip); }
 .e-grid { display: grid; gap: 14px; }
 .e-fig { margin: 0; display: grid; gap: 6px; min-width: 0; }
 .e-fig figcaption { font: 600 13px/1.2 var(--font); text-transform: uppercase; letter-spacing: .05em; }

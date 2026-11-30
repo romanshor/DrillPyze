@@ -95,6 +95,14 @@ def default():
 
 
 # ------------------------------------------------------------------ builder
+_CENTRIFUGE_NONNEG = (('centrifuges', 'Number of centrifuges'), ('centrifuge_bowl_idle_power', 'Centrifuge bowl idle power'),
+                      ('centrifuge_conveyor_idle_power', 'Centrifuge conveyor idle power'),
+                      ('centrifuge_fines', 'Centrifuge fines fraction'), ('centrifuge_beach_length', 'Centrifuge beach length'),
+                      ('centrifuge_beach_friction', 'Centrifuge beach friction'))
+_CENTRIFUGE_POS = (('centrifuge_feed', 'Centrifuge feed rate'), ('centrifuge_speed', 'Centrifuge bowl speed'),
+                   ('centrifuge_bowl_radius', 'Centrifuge bowl radius'), ('centrifuge_pond_radius', 'Centrifuge pond radius'))
+
+
 def _num(x, default=None):
     """Float of a case value, or `default` for None / empty string."""
     if x is None or x == '':
@@ -300,6 +308,31 @@ def validate(cfg):
             v = en.get(k)
             if v not in (None, '') and not 0 < _num(v) <= 1:
                 errs.append(f'{label} must be between 0 and 1.')
+        for k, label, lo in (('shakers', 'Number of shale shakers', 0), ('shaker_idle_power', 'Shaker power', 0),
+                             ('shaker_liquid_residence', 'Shaker mud residence time', 0),
+                             ('shaker_cuttings_residence', 'Shaker cuttings residence time', 0)):
+            v = en.get(k)
+            if v not in (None, '') and not _num(v) >= lo:
+                errs.append(f'{label} must not be negative.')
+        for k, label in (('shaker_capacity', 'Shaker capacity'), ('shaker_g_force', 'Shaker G-force'),
+                         ('shaker_frequency', 'Shaker vibration frequency')) + _CENTRIFUGE_POS:
+            v = en.get(k)
+            if v not in (None, '') and not _num(v) > 0:
+                errs.append(f'{label} must be positive.')
+        for k, label in _CENTRIFUGE_NONNEG:
+            v = en.get(k)
+            if v not in (None, '') and not _num(v) >= 0:
+                errs.append(f'{label} must not be negative.')
+        if en.get('centrifuge_fines') not in (None, '') and not _num(en['centrifuge_fines']) <= 1:
+            errs.append('Centrifuge fines fraction must be between 0 and 1.')
+        rp, rb = en.get('centrifuge_pond_radius'), en.get('centrifuge_bowl_radius')
+        if rp not in (None, '') and rb not in (None, '') and _num(rp) > _num(rb):
+            errs.append('The centrifuge pond radius cannot exceed the bowl radius.')
+        th = cfg['parameters'].get('thermal') or {}
+        if th.get('cuttings_diameter') not in (None, '') and not _num(th['cuttings_diameter']) > 0:
+            errs.append('Cuttings diameter must be positive.')
+        if th.get('cuttings_c0') not in (None, '') and not _num(th['cuttings_c0']) > 0:
+            errs.append('Cuttings distribution coefficient C0 must be positive.')
         m = cfg['parameters'].get('motor') or {}
         if m.get('enabled'):
             mp = motor_parameters(m)

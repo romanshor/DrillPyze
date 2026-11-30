@@ -4,7 +4,8 @@ import { G } from './units.js';
 import { gradient } from './hydraulics.js';
 
 export const THERMAL_DEFAULTS = { enabled: true, dx: 30, cut_factor: 1.5, n_radial: 12, far_field: 5, steel_conductivity: 45,
-                                  casing_thickness: 0.012, flow_rate: 0.0347, inlet_temperature: 30, max_dt: 2, gs_iterations: 3 };
+                                  casing_thickness: 0.012, flow_rate: 0.0347, inlet_temperature: 30, max_dt: 2, gs_iterations: 3,
+                                  cuttings_diameter: 0.003, cuttings_c0: 1.0 };
 
 const geoT = (f, z) => f.surface_temperature + f.geothermal_gradient * z;
 const densityAt = (fl, T, p) => (1 - (T - fl.reference_temperature) * fl.thermal_expansion) * fl.density + p / fl.sound_speed ** 2;
@@ -32,6 +33,31 @@ function solveLayer(T, rcVol, g, gIn, Tin, gOut, Tfar, dt) {
   for (let i = m - 2; i >= 0; i--) T[i] = (d[i] - c[i] * T[i + 1]) / b[i];
 }
 
+// terminal settling velocity of a sphere, Clift-Gauvin drag, bisection below Stokes (10.8)
+export function settlingVelocity(d, rhoP, rhoF, mu) {
+  if (d <= 0 || rhoP <= rhoF || mu <= 0) return 0;
+  const w = (rhoP - rhoF) * G * d / 6;
+  let lo = 0, hi = (rhoP - rhoF) * G * d * d / (18 * mu);
+  for (let i = 0; i < 80; i++) {
+    const v = 0.5 * (lo + hi), re = rhoF * v * d / mu;
+    const cd = 24 / re * (1 + 0.15 * re ** 0.687) + 0.42 / (1 + 42500 * re ** -1.16);
+    if (0.5 * cd * rhoF * v * v > 4 * w) hi = v; else lo = v;
+  }
+  return 0.5 * (lo + hi);
+}
+
+// one upwind step of the cuttings mass per cell (10.8), each cell integrated exactly with the
+// inflow from below held over the step; returns kg/s out at the top
+function cuttingsStep(dt, M, v, dx, jb, nb, src) {
+  let inflow = 0;
+  for (let j = M.length - 1; j >= 0; j--) {
+    const k = j <= jb ? v[j] / dx[j] : 0, I = inflow + (j === nb ? src * dt : 0), m0 = M[j];
+    if (k * dt > 1e-12) { const e = Math.exp(-k * dt); M[j] = m0 * e + I / (k * dt) * (1 - e); } else M[j] = m0 + I;
+    inflow = m0 + I - M[j];
+  }
+  return inflow / dt;
+}
+
 export class WellboreThermal {
   constructor(wellbore, drillstring, fluid, formation, params, bitDepth, holeDepth) {
     Object.assign(this, { wellbore, drillstring, fluid, formation, p: params });
@@ -41,6 +67,9 @@ export class WellboreThermal {
     this.geometry(bitDepth, true);
     this.Tds = Float64Array.from(this.Tfar); this.Tann = Float64Array.from(this.Tfar);
     this.Tf = this.Tfar.map(t => new Float64Array(params.n_radial).fill(t));
+    // cuttings in the annulus (10.8)
+    this.Mcut = new Float64Array(this.dx.length);
+    this.cuttingsOut = 0; this.cuttingsDrilled = 0; this.cuttingsReturned = 0;
     this.pressure();
   }
   // 10.2
@@ -110,6 +139,8 @@ export class WellboreThermal {
     this.Cann = this.Aann.map((a, j) => rcp * a * this.dx[j]);
     let jb = 0; for (let j = 0; j < n; j++) if (this.xTop[j] <= bitDepth) jb = j;
     this.jb = Math.min(jb, n - 1); this.nb = n - 1;
+    this.cosInc = Float64Array.from(mid, m => sv.tangent(m)[2]);
+    this.vSlip = settlingVelocity(p.cuttings_diameter, this.formation.rock_density, fl.density, fl.viscosity);
   }
   // 10.4
   grow(h) {
@@ -125,6 +156,8 @@ export class WellboreThermal {
       this.Tds = Float64Array.from([...this.Tds, this.Tds[n - 1]]);
       this.Tann = Float64Array.from([...this.Tann, this.Tann[n - 1]]);
       this.Tf.push(Float64Array.from(tf));
+      this.Mcut[n - 1] *= 0.5;
+      this.Mcut = Float64Array.from([...this.Mcut, this.Mcut[n - 1]]);
     }
   }
   // 10.5 (one backward-Euler step with Gauss-Seidel coupling)
@@ -157,6 +190,7 @@ export class WellboreThermal {
     this.flowRate = flowRate; this.inletTemperature = inletTemperature; this.bitDepth = bitDepth;
     const hole = Math.max(holeDepth, this.holeDepth), nsub = Math.max(1, Math.ceil(duration / this.p.max_dt)), dt = duration / nsub;
     const fl = this.fluid, fm = this.formation, h0 = this.holeDepth;
+    let out = 0;
     for (let k = 0; k < nsub; k++) {
       const hk = h0 + (hole - h0) * (k + 1) / nsub;
       this.grow(hk);
@@ -165,8 +199,13 @@ export class WellboreThermal {
       const onBottom = this.bitDepth >= hk - 0.5, Ahole = Math.PI / 4 * this.wellbore.hole_diameter ** 2;
       const qc = onBottom ? fm.rock_density * fm.rock_heat_capacity * Ahole * Math.max(rop, 0) : 0;
       this.step(dt, F, this.inletTemperature, qc, geoT(fm, this.wellbore.survey.tvdAt(hk)));
+      const mCut = onBottom ? fm.rock_density * Ahole * Math.max(rop, 0) : 0;
+      out += cuttingsStep(dt, this.Mcut, this.cuttingsVelocity(), this.dx, this.jb, this.nb, mCut) * dt;
+      this.cuttingsDrilled += mCut * dt;
       this.time += dt;
     }
+    this.cuttingsOut = duration > 0 ? out / duration : 0;
+    this.cuttingsReturned += out;
     this.holeDepth = hole;
     this.pressure();
     return this.state();
@@ -189,9 +228,24 @@ export class WellboreThermal {
     this.pBh = p;
     this.ecd = ze[n] > 0 ? p / (G * ze[n]) : fl.density;
   }
+  // drift flux of the cuttings: C0 Q / A - v_slip cos(inc), not below zero, zero below the bit
+  cuttingsVelocity() {
+    const n = this.dx.length, Q = Math.abs(this.flowRate), v = new Float64Array(n);
+    for (let j = 0; j <= Math.min(this.jb, n - 1); j++) {
+      const u = this.Aann[j] > 0 ? Q / this.Aann[j] : 0;
+      v[j] = Math.max(this.p.cuttings_c0 * u - this.vSlip * this.cosInc[j], 0);
+    }
+    return v;
+  }
+  cuttingsLag() {
+    const v = this.cuttingsVelocity(); let s = 0;
+    for (let j = 0; j <= this.jb; j++) { if (v[j] <= 0) return Infinity; s += this.dx[j] / v[j]; }
+    return s;
+  }
   state() {
     return { time: this.time, t_bit: this.Tann[this.jb], t_ds_bit: this.Tds[this.jb], t_out: this.Tann[0], t_in: this.inletTemperature,
-             t_rock: geoT(this.formation, this.wellbore.survey.tvdAt(this.holeDepth)), p_bh: this.pBh, ecd: this.ecd, flow_rate: this.flowRate };
+             t_rock: geoT(this.formation, this.wellbore.survey.tvdAt(this.holeDepth)), p_bh: this.pBh, ecd: this.ecd, flow_rate: this.flowRate,
+             cuttings_out: this.cuttingsOut, cuttings_in_hole: this.Mcut.reduce((a, b) => a + b, 0), cuttings_lag: this.cuttingsLag() };
   }
   profiles() {
     return { md: this.xTop.map((x, j) => x + 0.5 * this.dx[j]), tvd: Array.from(this.tvd), t_ds: Array.from(this.Tds),

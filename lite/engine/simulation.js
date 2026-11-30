@@ -9,6 +9,28 @@ const F64 = (n, v = 0) => new Float64Array(n).fill(v);
 // hydraulic energy terms (spec 8.4), from WellboreHydraulics.lossSplit
 export const HYD_ENERGY = ['pump', 'surface', 'string', 'motor', 'nozzles', 'annulus', 'other'];
 
+// shale shakers (derivation sec. 11.5): as many run as the return flow q (m3/s) needs, each
+// drawing its empty-deck power; the mud and cuttings on the decks add (G g / omega)^2 f / 2 per kg.
+// Returns [running, empty-deck power, load power] (W), as EnergyParameters.shaker_power.
+export function shakerPower(e, q, rho, mCuttings) {
+  const n = Math.round(e.shakers);
+  if (n <= 0 || q <= 0.01 * e.shaker_capacity) return [0, 0, 0];
+  const on = Math.min(n, Math.ceil(q / e.shaker_capacity - 1e-9));
+  const w = 2 * Math.PI * e.shaker_frequency, kappa = 0.5 * (e.shaker_g_force * 9.80665 / w) ** 2 * e.shaker_frequency;
+  return [on, on * e.shaker_idle_power, kappa * (rho * q * e.shaker_liquid_residence + mCuttings * e.shaker_cuttings_residence)];
+}
+
+// decanting centrifuges (sec. 11.6), as EnergyParameters.centrifuge_power:
+// [running, idle power, bowl load, conveyor load] (W)
+export function centrifugePower(e, q, rho, mCuttings) {
+  const n = Math.round(e.centrifuges);
+  if (n <= 0 || q <= 0.01 * e.shaker_capacity) return [0, 0, 0, 0];
+  const feed = Math.min(n * e.centrifuge_feed, q), ms = e.centrifuge_fines * Math.max(mCuttings, 0) * feed / q, w = e.centrifuge_speed;
+  const bowl = rho * feed * (w * e.centrifuge_pond_radius) ** 2 + ms * (w * e.centrifuge_bowl_radius) ** 2;
+  const conveyor = ms * e.centrifuge_beach_friction * w * w * e.centrifuge_bowl_radius * e.centrifuge_beach_length;
+  return [n, n * (e.centrifuge_bowl_idle_power + e.centrifuge_conveyor_idle_power), bowl, conveyor];
+}
+
 export function stiffController(zetaP, inertia) {
   return { kp: 100 * zetaP, ki: 5 * inertia, impedance: 0, t_hp: 10, t_lp: 0.005, t_en: 0.001, name: 'stiff' };
 }
@@ -41,6 +63,11 @@ export class Simulation {
     this.surf = F64(720, hole);
     this.en = F64(EN_NAMES.length);                         // energy accumulators (J), spec 5.9
     this.enHyd = Object.fromEntries(HYD_ENERGY.map(k => [k, 0]));   // hydraulic energy (J), spec 8.4
+    this.enShakers = [0, 0];                                 // shale shakers (J): empty decks, load on them
+    this.shakers = [0, 0, 0];                                // shakers running, their power (W): empty decks, load
+    this.enCentrifuge = [0, 0, 0];                           // centrifuges (J): idle, bowl load, conveyor load
+    this.centrifuge = [0, 0, 0, 0];
+    this.cuttingsSurface = 0;                                // kg/s of cuttings reaching the shakers
     this.bitDepth0 = bitDepth; this.geomBitd = null; this.qsC = null; this.refreshDistance = refreshDistance;
     this.p = {};
     this.refreshGeometry();
@@ -58,7 +85,7 @@ export class Simulation {
     this.slowEvery = Math.max(1, Math.trunc(1 / this.dt));
     this.thermalEvery = Math.max(1, Math.round(P.thermal_update_period));
     this.slowTicks = 0; this.slowRecords = []; this.lastSlow = { t: 0, hole, wint: 0 };
-    this.hydRecords = []; this.hydLast = { t: 0, q: 0, dpint: 0 };
+    this.hydRecords = []; this.hydLast = { t: 0, q: 0, dpint: 0, hole: this.sc.holed };
     // wellbore temperature (spec 10), then hydraulics with its mud temperatures (10.7)
     if (this.formation && P.thermal.enabled)
       this.thermal = new WellboreThermal(this.wellbore, this.drillstring, this.fluid, this.formation, P.thermal, bitDepth, hole);
@@ -260,11 +287,21 @@ export class Simulation {
     const q1 = this.flowRateNow(), dpint = this.sc.dpint;
     // mud motor differential, averaged over the interval, in series with the bit nozzles
     const hs = this.hydraulics.advance(dt, this.hydLast.q, q1, this.sc.bitd, this.sc.holed, (dpint - this.hydLast.dpint) / dt);
-    this.hydLast = { t, q: q1, dpint };
+    const hole = this.sc.holed, drilled = Math.max(hole - this.hydLast.hole, 0);
+    this.hydLast = { t, q: q1, dpint, hole };
     this.hydRecords.push({ time: t, ...hs });
     // hydraulic energy over the interval: each pressure drop times the pump rate
     const ls = this.hydraulics.lossSplit();
     for (const k of HYD_ENERGY) this.enHyd[k] += (k === 'pump' ? ls.spp : ls[k]) * ls.q * dt;
+    // solids control on the returns (sec. 11.5, 11.6): cuttings at surface from the thermal
+    // model's drift-flux transport, else as they are drilled
+    this.cuttingsSurface = this.thermal ? this.thermal.cuttingsOut : this.cuttingsDensity() * this.holeArea() * drilled / dt;
+    const ep = this.params.energy, qRet = Math.max(hs.q_out, 0);
+    this.shakers = shakerPower(ep, qRet, this.fluid.density, this.cuttingsSurface);
+    this.enShakers[0] += this.shakers[1] * dt;
+    this.enShakers[1] += this.shakers[2] * dt;
+    this.centrifuge = centrifugePower(ep, qRet, this.fluid.density, this.cuttingsSurface);
+    for (let i = 0; i < 3; i++) this.enCentrifuge[i] += this.centrifuge[i + 1] * dt;
   }
   slowTick() {
     this.slowTicks++;
@@ -325,12 +362,17 @@ export class Simulation {
     return out;
   }
   // mud motor channels (spec 12): rotor speed, differential, stall flag, toolface (rad, 0..2 pi)
+  holeArea() { return 0.25 * Math.PI * this.wellbore.hole_diameter ** 2; }
+  cuttingsDensity() { return this.formation ? this.formation.rock_density : 2650; }
+
   // energy accounting (J, cumulative since the start; spec 5.9 and 8.4)
   energy() {
     const h = this.grid.dx, n = this.w.length;
     const out = { time: this.sc.t };
     EN_NAMES.forEach((k, i) => { out[k] = this.en[i]; });
     for (const k of HYD_ENERGY) out['h_' + k] = this.enHyd[k];
+    out.shakers_idle = this.enShakers[0]; out.shakers_load = this.enShakers[1];
+    [out.centrifuge_idle, out.centrifuge_bowl, out.centrifuge_conveyor] = this.enCentrifuge;
     let st = 0, sa = 0;
     for (let j = 0; j < n; j++) {
       st += h[j] * (0.5 * this.mt[j] * this.w[j] ** 2 + 0.5 * this.tau[j] ** 2 / this.Kt[j]);

@@ -16,8 +16,8 @@ from .statics import torque_drag
 from .formation import Formation, FormationLayer
 from .thermal import WellboreThermal, ThermalParameters
 
-__version__ = "1.1.0"             # PEP 440 (keep pyproject.toml in step)
-__release_date__ = "2026-11-18"
-__release_name__ = "1.1"
+__version__ = "1.2.0"             # PEP 440 (keep pyproject.toml in step)
+__release_date__ = "2026-11-29"
+__release_name__ = "1.2"
 __author__ = 'Roman J. Shor'
 __credits__ = 'Texas A&M University; University of Calgary'

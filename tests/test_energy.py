@@ -185,3 +185,66 @@ def test_pause_resume_exact():
     for k in ea:
         assert ea[k] == eb[k], k
     assert np.isfinite(list(ea.values())).all()
+
+
+# ---------------------------------------------------------------- shale shakers (sec. 11.5)
+
+def test_shakers_online_follow_the_flow():
+    p = EnergyParameters(shakers=3, shaker_capacity=0.03)
+    assert p.shakers_online(0.0) == 0 and p.shakers_online(0.0002) == 0
+    assert p.shakers_online(0.01) == 1 and p.shakers_online(0.03) == 1 and p.shakers_online(0.031) == 2
+    assert p.shakers_online(0.2) == 3                         # all running, over capacity
+    assert EnergyParameters(shakers=0).shakers_online(0.03) == 0
+    n, idle, load = p.shaker_power(0.045, 1200.0, 2.0)
+    kappa = 0.5 * (6.5 * 9.80665 / (2 * np.pi * 30.0)) ** 2 * 30.0
+    assert (n, idle) == (2, 8000.0)
+    assert load == pytest.approx(kappa * (1200.0 * 0.045 * 3.0 + 2.0 * 15.0))
+    assert p.shaker_power(0.0, 1200.0, 2.0) == (0, 0.0, 0.0)
+
+
+def test_shakers_on_the_returns():
+    """Circulating: the running shakers' empty-deck power plus the mud on the decks; drilling adds the cuttings."""
+    cfg = _cfg()
+    sim = config.build(cfg)
+    ep = sim.params.energy
+    sim.step(40.0, omega_sp=60 * units.RPM)
+    e0, h0 = sim.energy(), sim.latest()['hole_depth']
+    sim.step(20.0)
+    off = energy.flows(e0, sim.energy())
+    q = sim.hydraulics.state()['q_out']
+    n = ep.shakers_online(q)
+    assert n == 2                                             # 528 gpm on 500 gpm shakers
+    assert off['shakers_idle'] == pytest.approx(n * ep.shaker_idle_power, rel=1e-3)
+    kappa = ep.shaker_load_coefficient()
+    assert off['shakers_load'] == pytest.approx(kappa * sim.fluid.density * q * ep.shaker_liquid_residence, rel=0.02)
+    assert sim.latest()['hole_depth'] == h0                   # not drilling yet
+    sim.tare_hookload()
+    sim.step(30.0, wob_sp=60e3)
+    e1, h1 = sim.energy(), sim.latest()['hole_depth']
+    sim.step(20.0)
+    on = energy.flows(e1, sim.energy())
+    m_c = sim.cuttings_density() * sim.hole_area() * (sim.latest()['hole_depth'] - h1) / on['interval']
+    assert m_c > 0.1
+    assert on['shakers_load'] - off['shakers_load'] == pytest.approx(kappa * ep.shaker_cuttings_residence * m_c, rel=0.1)
+    assert on['shakers'] == pytest.approx(on['shakers_idle'] + on['shakers_load'])
+
+
+def test_no_returns_no_shakers():
+    sim = config.build(_cfg())
+    sim.step(10.0, flow_rate=0.0)
+    sim.step(30.0)
+    e0 = sim.energy()
+    sim.step(10.0)
+    f = energy.flows(e0, sim.energy())
+    assert f['shakers'] == 0.0
+
+
+def test_shaker_validation():
+    cfg = _cfg()
+    for k, bad in (('shakers', -1), ('shaker_capacity', 0), ('shaker_g_force', -2), ('shaker_frequency', 0),
+                   ('shaker_idle_power', -5), ('shaker_cuttings_residence', -1)):
+        c = config.well_a()
+        c['parameters']['energy'][k] = bad
+        assert config.validate(c), k
+    cfg['parameters']['energy']['shakers'] = 0                # shakers off is allowed
+    assert config.validate(cfg) == []
