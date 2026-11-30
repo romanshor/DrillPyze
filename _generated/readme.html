@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DrillPyze — coupled drillstring dynamics &mdash; DrillPyze 1.1.0</title>
+  <title>DrillPyze — coupled drillstring dynamics &mdash; DrillPyze 1.2.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=fc837d61"></script>
+      <script src="../_static/documentation_options.js?v=6efca38a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
@@ -110,7 +110,7 @@
 <a class="reference external" href="https://romanshor.github.io/DrillPyze/"><img alt="Documentation" src="https://github.com/romanshor/DrillPyze/actions/workflows/main.yml/badge.svg" /></a>
 <a class="reference internal" href="#LICENSE"><span class="xref myst"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg" /></span></a>
 <a class="reference external" href="https://doi.org/10.5281/zenodo.24289879"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.24289879.svg" /></a></p>
-<p><strong>Version 1.1.0 (released 2026-11-18).</strong>
+<p><strong>Version 1.2.0 (released 2026-11-29).</strong>
 <a class="reference external" href="https://romanshor.github.io/DrillPyze/">Documentation</a> ·
 <a class="reference external" href="https://romanshor.github.io/DrillPyze/lite/">Try it in your browser (DrillPyze Lite)</a> ·
 <a class="reference external" href="https://romanshor.github.io/DrillPyze/lite/#demo">Demo mode</a> ·
@@ -255,10 +255,20 @@ rev/gal) is ready to switch on.</p></li>
 <li><p><strong>Energy accounting</strong> (derivation §11): where the power goes, in real time.</p>
 <ul>
 <li><p><strong>In:</strong> the mud pumps (SPP·Q over a pump efficiency, 90 % by default), the
-top drive, the drawworks hoisting and gravity lowering the string.</p></li>
+top drive, the drawworks hoisting, gravity lowering the string, and the
+solids control (shale shakers and centrifuge).</p></li>
 <li><p><strong>Out:</strong> rock destruction at the bit (string and mud motor), wall friction,
 damping, frictional losses inside the string and in the annulus, the bit
 nozzles, the mud motor’s losses, and the energy stored in the string.</p></li>
+<li><p><strong>Solids control</strong> (derivation §11.5–11.6): as many shale shakers run as
+the returns need. Each draws its empty-deck power (4 kW by default), and the
+mud and cuttings on the decks add the vibration energy they absorb. The
+decanting centrifuge’s bowl drive spins its feed up to the bowl speed, and
+its conveyor drive drags the fines up the beach (43 kW for Well A).</p></li>
+<li><p><strong>Cuttings lag:</strong> the thermal model carries the cuttings up the annulus by
+drift flux, at C₀ × mud velocity less their settling velocity along the
+hole. They reach the shakers a bottoms-up lag after they are drilled
+(33 min for Well A).</p></li>
 <li><p><strong>Regenerative braking:</strong> the braking of the top drive (negative torque)
 and the drawworks (tripping in, and drilling at ROP) that a hybrid rig
 could store, at a regeneration efficiency (90 % by default). Tripping
@@ -631,6 +641,14 @@ the bit is below its hydraulic power and counts as rock destruction;</p></li>
 <li><p>tripping in brakes, tripping out lifts, and stopping the rotation brakes
 the top drive;</p></li>
 <li><p>the efficiencies are validated, and pause and resume are exact;</p></li>
+<li><p>the shale shakers running follow the return flow, with none when the
+returns stop; their power is the empty-deck power plus the mud and
+cuttings on the decks;</p></li>
+<li><p>the centrifuge’s bowl and conveyor power match their angular-momentum and
+friction forms, with the feed capped by the returns;</p></li>
+<li><p>cuttings transport conserves mass exactly. A pulse of cuttings arrives at
+the computed bottoms-up lag on average. Cuttings wait when the pumps stop,
+and the browser engine matches to round-off;</p></li>
 <li><p>the browser engine reproduces every accumulator to round-off;</p></li>
 </ul>
 </li>
@@ -666,7 +684,7 @@ documentation.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">main</span></code></p></td>
-<td><p>releases (currently 1.1.0)</p></td>
+<td><p>releases (currently 1.2.0)</p></td>
 <td><p>documentation at the site root, DrillPyze Lite at <code class="docutils literal notranslate"><span class="pre">/lite/</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">coupled-model</span></code></p></td>

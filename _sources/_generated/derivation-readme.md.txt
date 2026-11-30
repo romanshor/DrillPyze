@@ -1134,16 +1134,20 @@ These limits connect the model to classical results and are used in the tests.
 | no wall friction: no friction energy; tripping in brakes, tripping out lifts; stopping rotation brakes the top drive | yes |
 | hydraulic split sums to SPP·Q; motor power to the bit below its hydraulic power | to $10^{-9}$ / yes |
 | energy accumulators: pause–resume, Python vs browser engine | exact / round-off |
+| shale shakers: running count follows the returns; empty-deck and load power; none without returns | yes |
+| centrifuge: bowl and conveyor power by angular momentum and beach friction; feed capped by the returns | to $10^{-9}$ |
+| cuttings transport: mass conserved, a pulse arrives at the computed lag on average, cuttings wait with the pumps off, survive cell cuts; Python vs browser | $10^{-12}$ / 0.2% / exact / exact / round-off |
 
 ---
 
 ## 11. Energy accounting
 
 The model tracks where the power put into the drilling system goes: the mud
-pumps, the top drive, the drawworks and the weight of the string on one side;
-rock destruction at the bit, wall friction, viscous damping, frictional losses
-in the mud, the mud motor and energy a hybrid rig could recover by
-regenerative braking on the other. The accumulators change no state, so the
+pumps, the top drive, the drawworks, the weight of the string, the shale
+shakers and the centrifuge on one side; rock destruction at the bit, wall
+friction, viscous damping, frictional losses in the mud, the mud motor, the
+solids-control equipment's losses and
+energy a hybrid rig could recover by regenerative braking on the other. The accumulators change no state, so the
 dynamics are identical with or without them (`Simulation.energy()`,
 `DrillPyze.energy.flows`; spec 5.9 and 8.4).
 
@@ -1260,7 +1264,101 @@ about 0.02 kWh through the top drive. While drilling the drawworks brakes the
 string continuously at the rate of penetration (3.6 kW in the case below), and a
 string in stick-slip returns power to the top drive on every unwinding.
 
-### 11.5 Well A while drilling
+### 11.5 Shale shakers
+
+The shale shakers are the largest electrical load in the mud system after the
+pumps. Each one vibrates a spring-mounted basket with unbalanced-mass vibrator
+motors at a fixed speed. Makers rate them by motor power and by the flow one
+shaker handles: the Brandt VSM 300 has two 3 kW (4 hp) motors (NOV), the Brandt
+Alpha draws at most 5 kW per shaker (NOV), and a shaker typically handles 400 to
+700 gpm, depending on the screens and the mud. There is no standard equation for
+how their power varies with load, so the model is built from two parts.
+
+**Empty decks.** As many of the $N$ shakers in service run as the returns need,
+
+```{math}
+n = \min\!\Big(N,\ \Big\lceil \frac{Q_{ret}}{Q_{cap}} \Big\rceil\Big),
+```
+
+with none running when the returns stop. Each running shaker draws
+$P_0$ (4 kW by default) to hold the deck at its operating G-force: vibrator
+motor and bearing losses, and the damping of the basket on its springs.
+
+**The load on the decks.** The vibrators drive the deck at a fixed frequency
+$f$ and acceleration $Gg$, so the deck moves with amplitude
+$A = Gg/\omega^2$ and peak speed $A\omega = Gg/\omega$, $\omega = 2\pi f$. Mud and
+cuttings on the screens do not bounce elastically. At most, each kilogram is brought
+to the deck's speed and loses that kinetic energy once a cycle, which takes
+
+```{math}
+\kappa = \tfrac12\Big(\frac{Gg}{\omega}\Big)^2 f
+```
+
+watts per kilogram on the decks (1.7 W/kg at 6.5 G and 30 Hz). The decks hold the
+returns for a residence time $t_l$ and the cuttings for $t_c$, the time to
+convey them off the screens, so
+
+```{math}
+P_{shakers} = n P_0 + \kappa\big(\rho_m Q_{ret}\, t_l + \dot m_c\, t_c\big),
+\qquad \dot m_c = \rho_r \frac{\pi D^2}{4}\, ROP.
+```
+
+$Q_{ret}$ is the return flow at surface from the transient hydraulics and
+$\rho_m$ the mud density. $\dot m_c$ is the rate at which cuttings reach surface. The
+thermal model carries them up the annulus by drift flux
+([`rock-strength-and-temperature.md`](derivation-rock-strength-and-temperature.md) §4), so
+they arrive a bottoms-up lag after they are drilled. Without the thermal model
+they are counted as drilled, $\rho_r\frac{\pi D^2}{4}ROP$. Defaults are $N = 3$,
+$Q_{cap} = 500$ gpm, $P_0 = 4$ kW, $G = 6.5$, $f = 30$ Hz, $t_l = 3$ s and
+$t_c = 15$ s (case section `parameters.energy`).
+
+For Well A, the 528 gpm of returns run two of the three shakers: 8.0 kW with
+empty decks, plus 0.20 kW for the mud. Cuttings drilled at 42 m/h (1.2 kg/s) take
+33 min to reach surface and then add 0.03 kW. The shakers' power is set almost entirely by how many run, that is by
+the flow rate. The load on the decks changes it by a few per cent. Their power
+ends as heat, and the energy panel shows it as a separate input.
+
+### 11.6 Decanting centrifuges
+
+A decanting centrifuge takes a slip stream of the returns to strip out the fines
+that pass the shakers. It has two drives: the bowl drive spins the bowl at
+$\Omega$, and the conveyor (back) drive turns the scroll that pushes the settled
+solids out. For scale, NOV's HS-2000M has a 75 hp (56 kW) bowl drive and a
+30 hp (22 kW) conveyor drive and processes up to 250 gpm (NOV). The power follows
+from angular momentum:
+
+- **Bowl.** Feed enters near the axis and leaves over the pond weirs at radius
+  $r_p$, turning with the bowl. The torque on it is the angular momentum flux
+  $\rho_m Q_f\Omega r_p^2$, so the bowl drive supplies $\rho_m Q_f(\Omega r_p)^2$: half
+  leaves as kinetic energy in the discharged mud, half is dissipated as the feed
+  is accelerated. The solids leave at the bowl radius $r_b$ and take
+  $\dot m_f(\Omega r_b)^2$.
+- **Conveyor.** The scroll drags the solids up the beach, of length $L_b$,
+  against friction $\mu_b$ in the centrifugal field $\Omega^2 r_b$:
+  $\dot m_f\,\mu_b\Omega^2 r_b L_b$.
+- **Idle.** Windage, bearings, gearbox and motor losses: $P_{b0}$ for the bowl and
+  $P_{c0}$ for the conveyor, per centrifuge.
+
+```{math}
+P_{cf} = n_c(P_{b0} + P_{c0}) + \rho_m Q_f(\Omega r_p)^2 + \dot m_f\big(\Omega^2r_b^2 + \mu_b\Omega^2r_bL_b\big),
+\qquad Q_f = \min(n_cQ_{feed}, Q_{ret}),\quad \dot m_f = \phi\,\dot m_c\frac{Q_f}{Q_{ret}} .
+```
+
+The $n_c$ centrifuges in service run while the returns flow. $\phi$ is the
+fraction of the cuttings fine enough to pass the shakers (0.1 by default). It
+reaches the centrifuge in proportion to the share of the returns it is fed.
+Defaults are one 14 in centrifuge at 3200 rpm, fed 150 gpm, with
+$r_b = 0.178$ m, $r_p = 0.14$ m, $L_b = 0.35$ m, $\mu_b = 0.5$, $P_{b0} = 15$ kW and
+$P_{c0} = 3$ kW. The idle powers are estimates for a centrifuge of that size, not
+published figures.
+
+For Well A the centrifuge draws 43 kW: 18 kW idle and 25 kW to spin up the
+feed. The fines add under 0.1 kW to the bowl and conveyor. Like the shakers,
+its power is set by the feed rate, not the solids. Unlike them, it is several
+times larger. In the panel the shakers and centrifuge appear as two inputs and
+are summed as *Solids control*.
+
+### 11.7 Well A while drilling
 
 60 s means, Well A, 2000 L/min, autodriller at 80 kN:
 
@@ -1318,6 +1416,9 @@ rock.
 * Dolfo, G., Vigué, J. and Lhuillier, D., 2020. Motion of a cylinder oscillating in a confined viscous fluid. arXiv:2011.12000.
 * Jansen, J.D. and van den Steen, L., 1995. Active damping of self-excited torsional vibrations in oil well drillstrings. *J. Sound and Vibration*, 179(4), 647–668.
 * Lyons, W.C. and Plisga, G.J., 2005. *Standard Handbook of Petroleum and Natural Gas Engineering*, 2nd ed. Gulf Professional Publishing.
+* NOV, BRANDT VSM 300 shale shaker specifications. https://nov.com/products/vsm-300-shale-shaker
+* NOV, BRANDT HS-2000M centrifuge specifications. https://nov.com/products/hs-2000m-centrifuge
+* NOV, BRANDT ALPHA shaker data sheet. https://www.nov.com/-/media/nov/files/products/wbt/wellsite-services/alpha-shaker/brandt-alpha-shaker-data-sheet.pdf
 * Moharrami, M.J., Shiri, H. and Martins, C.A., 2024. Vibration (MDPI), 7(4), 56. https://www.mdpi.com/2571-631X/7/4/56
 * Nguyen, T.C., Bui, K.D., Al-Safran, E. and Saasen, A., 2017. Theoretical modeling of positive displacement motor performance. AADE-17-NTCE-026, AADE National Technical Conference and Exhibition, Houston, Texas. https://www.aade.org/application/files/8615/7132/1739/AADE-17-NTCE-026_-_Nguyen.pdf
 * Orban, F., 2011. Damping of materials and members in structures. *J. Physics: Conference Series*, 268, 012022.

@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>API reference &mdash; DrillPyze 1.1.0</title>
+  <title>API reference &mdash; DrillPyze 1.2.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=fc837d61"></script>
+      <script src="_static/documentation_options.js?v=6efca38a"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/js/theme.js"></script>
@@ -165,6 +165,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#module-DrillPyze.thermal">Wellbore temperature (<code class="docutils literal notranslate"><span class="pre">thermal</span></code>)</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#DrillPyze.thermal.ThermalParameters"><code class="docutils literal notranslate"><span class="pre">ThermalParameters</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#DrillPyze.thermal.settling_velocity"><code class="docutils literal notranslate"><span class="pre">settling_velocity()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#DrillPyze.thermal.WellboreThermal"><code class="docutils literal notranslate"><span class="pre">WellboreThermal</span></code></a></li>
 </ul>
 </li>
@@ -487,6 +488,18 @@ not ramped by default: the controller shapes the response.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="DrillPyze.simulation.Simulation.hole_area">
+<span class="sig-name descname"><span class="pre">hole_area</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/simulation.html#Simulation.hole_area"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.simulation.Simulation.hole_area" title="Link to this definition"></a></dt>
+<dd><p>Cross-section of the hole the bit drills (m2).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="DrillPyze.simulation.Simulation.cuttings_density">
+<span class="sig-name descname"><span class="pre">cuttings_density</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/simulation.html#Simulation.cuttings_density"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.simulation.Simulation.cuttings_density" title="Link to this definition"></a></dt>
+<dd><p>Density of the cuttings (kg/m3): the formation’s rock, else 2650.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="DrillPyze.simulation.Simulation.energy">
 <span class="sig-name descname"><span class="pre">energy</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/simulation.html#Simulation.energy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.simulation.Simulation.energy" title="Link to this definition"></a></dt>
 <dd><p>Energy accounting (J, docs/derivation sec. 11), cumulative since the start:</p>
@@ -499,6 +512,10 @@ motor to the bit (<code class="docutils literal notranslate"><span class="pre">m
 (<code class="docutils literal notranslate"><span class="pre">friction_*</span></code>, <code class="docutils literal notranslate"><span class="pre">damping_*</span></code>);</p></li>
 <li><p>hydraulic: pump work SPP Q (<code class="docutils literal notranslate"><span class="pre">h_pump</span></code>) and where it goes (<code class="docutils literal notranslate"><span class="pre">h_surface</span></code>,
 <code class="docutils literal notranslate"><span class="pre">h_string</span></code>, <code class="docutils literal notranslate"><span class="pre">h_motor</span></code>, <code class="docutils literal notranslate"><span class="pre">h_nozzles</span></code>, <code class="docutils literal notranslate"><span class="pre">h_annulus</span></code>, <code class="docutils literal notranslate"><span class="pre">h_other</span></code>);</p></li>
+<li><p>shale shakers: electrical energy with empty decks (<code class="docutils literal notranslate"><span class="pre">shakers_idle</span></code>) and to vibrate
+the returns and cuttings on them (<code class="docutils literal notranslate"><span class="pre">shakers_load</span></code>);</p></li>
+<li><p>centrifuges: idle bowls and conveyors (<code class="docutils literal notranslate"><span class="pre">centrifuge_idle</span></code>), spinning up the feed
+and solids (<code class="docutils literal notranslate"><span class="pre">centrifuge_bowl</span></code>) and conveying the solids (<code class="docutils literal notranslate"><span class="pre">centrifuge_conveyor</span></code>);</p></li>
 <li><p>stored now: kinetic and strain energy of the string’s dynamic state (<code class="docutils literal notranslate"><span class="pre">store_torsion</span></code>,
 <code class="docutils literal notranslate"><span class="pre">store_axial</span></code>) and of the top drive (<code class="docutils literal notranslate"><span class="pre">store_top_drive</span></code>).</p></li>
 </ul>
@@ -602,6 +619,8 @@ numerical dissipation of the scheme, which is reported as <code class="docutils 
 </dd>
 </dl>
 </li>
+<li><p>shakers:   shakers = shakers_idle + shakers_load, electrical power that ends as heat</p></li>
+<li><p>centrifuge: centrifuge = centrifuge_idle + centrifuge_bowl + centrifuge_conveyor</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">pump_drive</span></code> (h_pump / pump efficiency) and <code class="docutils literal notranslate"><span class="pre">recoverable</span></code> ((td_neg + hook_neg) x
 regeneration efficiency) use the case’s EnergyParameters.</p>
@@ -611,7 +630,7 @@ regeneration efficiency) use the case’s EnergyParameters.</p>
 <dd><p>Mean power flows (W) between two energy snapshots <code class="docutils literal notranslate"><span class="pre">e0</span></code> and <code class="docutils literal notranslate"><span class="pre">e1</span></code> (dicts from
 <code class="docutils literal notranslate"><span class="pre">Simulation.energy()</span></code>, <code class="docutils literal notranslate"><span class="pre">e1</span></code> later).  Returns a dict with every cumulative term,
 the storage rates <code class="docutils literal notranslate"><span class="pre">d_store_*</span></code>, derived terms (<code class="docutils literal notranslate"><span class="pre">rock</span></code> at the bit, <code class="docutils literal notranslate"><span class="pre">motor_loss</span></code>,
-<code class="docutils literal notranslate"><span class="pre">pump_drive</span></code>, <code class="docutils literal notranslate"><span class="pre">pump_loss</span></code>, <code class="docutils literal notranslate"><span class="pre">braking</span></code>, <code class="docutils literal notranslate"><span class="pre">recoverable</span></code>) and the closure residuals
+<code class="docutils literal notranslate"><span class="pre">pump_drive</span></code>, <code class="docutils literal notranslate"><span class="pre">pump_loss</span></code>, <code class="docutils literal notranslate"><span class="pre">braking</span></code>, <code class="docutils literal notranslate"><span class="pre">recoverable</span></code>, <code class="docutils literal notranslate"><span class="pre">shakers</span></code>, <code class="docutils literal notranslate"><span class="pre">centrifuge</span></code>) and the closure residuals
 <code class="docutils literal notranslate"><span class="pre">numerical_torsion</span></code>, <code class="docutils literal notranslate"><span class="pre">numerical_axial</span></code> and <code class="docutils literal notranslate"><span class="pre">numerical_top_drive</span></code>.</p>
 </dd></dl>
 
@@ -966,17 +985,49 @@ Stall:  T &lt;= K_T (dp_stall - dp_0); beyond it the rotor stops and dp = dp_sta
 
 <dl class="py class">
 <dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">DrillPyze.parameters.</span></span><span class="sig-name descname"><span class="pre">EnergyParameters</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pump_efficiency</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.9</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">regen_efficiency</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.9</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/parameters.html#EnergyParameters"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">DrillPyze.parameters.</span></span><span class="sig-name descname"><span class="pre">EnergyParameters</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pump_efficiency</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.9</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">regen_efficiency</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.9</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shakers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shaker_capacity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0315451</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shaker_idle_power</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">4000.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shaker_g_force</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shaker_frequency</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shaker_liquid_residence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shaker_cuttings_residence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">15.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centrifuges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centrifuge_feed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.00946353</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centrifuge_speed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">335.103</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centrifuge_bowl_radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.178</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centrifuge_pond_radius</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.14</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centrifuge_beach_length</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.35</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centrifuge_beach_friction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centrifuge_bowl_idle_power</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">15000.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centrifuge_conveyor_idle_power</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3000.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">centrifuge_fines</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/parameters.html#EnergyParameters"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
-<p>Efficiencies for the energy accounting (docs/derivation sec. 11); they do not
-change the physics.  The pumps’ drive power is SPP Q / pump_efficiency; braking
-by the top drive and the drawworks could be recovered at regen_efficiency by a
-hybrid rig’s regenerative drives.</p>
+<p>Energy accounting (docs/derivation sec. 11); none of it changes the physics.</p>
+<p>The pumps’ drive power is SPP Q / pump_efficiency; braking by the top drive and the
+drawworks could be recovered at regen_efficiency by a hybrid rig’s regenerative drives.</p>
+<p>Shale shakers (sec. 11.5): <code class="docutils literal notranslate"><span class="pre">shakers</span></code> are in service, each handling up to
+<code class="docutils literal notranslate"><span class="pre">shaker_capacity</span></code> (m3/s) of returns; as many run as the return flow needs.  Each
+running shaker draws <code class="docutils literal notranslate"><span class="pre">shaker_idle_power</span></code> (W) with an empty deck (vibrator motor and
+bearing losses, basket damping).  The mud and cuttings on the decks add the kinetic
+energy of the vibration that an inelastic load loses every cycle,
+kappa = (G g / omega)^2 f / 2 per kg on the deck, with the deck holding the returns
+for <code class="docutils literal notranslate"><span class="pre">shaker_liquid_residence</span></code> (s) and the cuttings for <code class="docutils literal notranslate"><span class="pre">shaker_cuttings_residence</span></code> (s).</p>
+<p>Decanting centrifuges (sec. 11.6): <code class="docutils literal notranslate"><span class="pre">centrifuges</span></code> in service, each fed
+<code class="docutils literal notranslate"><span class="pre">centrifuge_feed</span></code> (m3/s) from the returns while they flow.  The bowl, at
+<code class="docutils literal notranslate"><span class="pre">centrifuge_speed</span></code> (rad/s), draws <code class="docutils literal notranslate"><span class="pre">centrifuge_bowl_idle_power</span></code> (W, windage, bearings,
+motor) and spins the feed up to the pond radius and the solids to the bowl radius:
+rho Q (omega r_pond)^2 + m_s (omega r_bowl)^2.  The conveyor (scroll) draws
+<code class="docutils literal notranslate"><span class="pre">centrifuge_conveyor_idle_power</span></code> and drags the solids up the beach against the
+centrifugal field: m_s mu omega^2 r_bowl L_beach.  The solids fed are the fraction
+<code class="docutils literal notranslate"><span class="pre">centrifuge_fines</span></code> of the cuttings reaching surface that pass the shakers, in
+proportion to the share of the returns fed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>pump_efficiency</strong> (<em>float</em>)</p></li>
 <li><p><strong>regen_efficiency</strong> (<em>float</em>)</p></li>
+<li><p><strong>shakers</strong> (<em>float</em>)</p></li>
+<li><p><strong>shaker_capacity</strong> (<em>float</em>)</p></li>
+<li><p><strong>shaker_idle_power</strong> (<em>float</em>)</p></li>
+<li><p><strong>shaker_g_force</strong> (<em>float</em>)</p></li>
+<li><p><strong>shaker_frequency</strong> (<em>float</em>)</p></li>
+<li><p><strong>shaker_liquid_residence</strong> (<em>float</em>)</p></li>
+<li><p><strong>shaker_cuttings_residence</strong> (<em>float</em>)</p></li>
+<li><p><strong>centrifuges</strong> (<em>float</em>)</p></li>
+<li><p><strong>centrifuge_feed</strong> (<em>float</em>)</p></li>
+<li><p><strong>centrifuge_speed</strong> (<em>float</em>)</p></li>
+<li><p><strong>centrifuge_bowl_radius</strong> (<em>float</em>)</p></li>
+<li><p><strong>centrifuge_pond_radius</strong> (<em>float</em>)</p></li>
+<li><p><strong>centrifuge_beach_length</strong> (<em>float</em>)</p></li>
+<li><p><strong>centrifuge_beach_friction</strong> (<em>float</em>)</p></li>
+<li><p><strong>centrifuge_bowl_idle_power</strong> (<em>float</em>)</p></li>
+<li><p><strong>centrifuge_conveyor_idle_power</strong> (<em>float</em>)</p></li>
+<li><p><strong>centrifuge_fines</strong> (<em>float</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -989,6 +1040,119 @@ hybrid rig’s regenerative drives.</p>
 <dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.regen_efficiency">
 <span class="sig-name descname"><span class="pre">regen_efficiency</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.9</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.regen_efficiency" title="Link to this definition"></a></dt>
 <dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.shakers">
+<span class="sig-name descname"><span class="pre">shakers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3.0</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.shakers" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.shaker_capacity">
+<span class="sig-name descname"><span class="pre">shaker_capacity</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.0315451</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.shaker_capacity" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.shaker_idle_power">
+<span class="sig-name descname"><span class="pre">shaker_idle_power</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4000.0</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.shaker_idle_power" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.shaker_g_force">
+<span class="sig-name descname"><span class="pre">shaker_g_force</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">6.5</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.shaker_g_force" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.shaker_frequency">
+<span class="sig-name descname"><span class="pre">shaker_frequency</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">30.0</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.shaker_frequency" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.shaker_liquid_residence">
+<span class="sig-name descname"><span class="pre">shaker_liquid_residence</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3.0</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.shaker_liquid_residence" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.shaker_cuttings_residence">
+<span class="sig-name descname"><span class="pre">shaker_cuttings_residence</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">15.0</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.shaker_cuttings_residence" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.centrifuges">
+<span class="sig-name descname"><span class="pre">centrifuges</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1.0</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.centrifuges" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.centrifuge_feed">
+<span class="sig-name descname"><span class="pre">centrifuge_feed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.00946353</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.centrifuge_feed" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.centrifuge_speed">
+<span class="sig-name descname"><span class="pre">centrifuge_speed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">335.103</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.centrifuge_speed" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.centrifuge_bowl_radius">
+<span class="sig-name descname"><span class="pre">centrifuge_bowl_radius</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.178</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.centrifuge_bowl_radius" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.centrifuge_pond_radius">
+<span class="sig-name descname"><span class="pre">centrifuge_pond_radius</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.14</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.centrifuge_pond_radius" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.centrifuge_beach_length">
+<span class="sig-name descname"><span class="pre">centrifuge_beach_length</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.35</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.centrifuge_beach_length" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.centrifuge_beach_friction">
+<span class="sig-name descname"><span class="pre">centrifuge_beach_friction</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.5</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.centrifuge_beach_friction" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.centrifuge_bowl_idle_power">
+<span class="sig-name descname"><span class="pre">centrifuge_bowl_idle_power</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">15000.0</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.centrifuge_bowl_idle_power" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.centrifuge_conveyor_idle_power">
+<span class="sig-name descname"><span class="pre">centrifuge_conveyor_idle_power</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3000.0</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.centrifuge_conveyor_idle_power" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.centrifuge_fines">
+<span class="sig-name descname"><span class="pre">centrifuge_fines</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.1</span></span><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.centrifuge_fines" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.shakers_online">
+<span class="sig-name descname"><span class="pre">shakers_online</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">q</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/parameters.html#EnergyParameters.shakers_online"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.shakers_online" title="Link to this definition"></a></dt>
+<dd><p>Shakers running for a return flow <code class="docutils literal notranslate"><span class="pre">q</span></code> (m3/s): enough to handle it, at most all.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.shaker_load_coefficient">
+<span class="sig-name descname"><span class="pre">shaker_load_coefficient</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/parameters.html#EnergyParameters.shaker_load_coefficient"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.shaker_load_coefficient" title="Link to this definition"></a></dt>
+<dd><p>Power (W) per kg on a vibrating deck: (G g / omega)^2 f / 2.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.shaker_power">
+<span class="sig-name descname"><span class="pre">shaker_power</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">q</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rho</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">m_cuttings</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/parameters.html#EnergyParameters.shaker_power"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.shaker_power" title="Link to this definition"></a></dt>
+<dd><p>Shale shakers’ power (W) for return flow <code class="docutils literal notranslate"><span class="pre">q</span></code> (m3/s) of density <code class="docutils literal notranslate"><span class="pre">rho</span></code> (kg/m3)
+carrying <code class="docutils literal notranslate"><span class="pre">m_cuttings</span></code> (kg/s) of cuttings: (running shakers, empty-deck power,
+load power).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="DrillPyze.parameters.EnergyParameters.centrifuge_power">
+<span class="sig-name descname"><span class="pre">centrifuge_power</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">q</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rho</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">m_cuttings</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/parameters.html#EnergyParameters.centrifuge_power"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.parameters.EnergyParameters.centrifuge_power" title="Link to this definition"></a></dt>
+<dd><p>Centrifuges’ power (W) for return flow <code class="docutils literal notranslate"><span class="pre">q</span></code> (m3/s) of density <code class="docutils literal notranslate"><span class="pre">rho</span></code> carrying
+<code class="docutils literal notranslate"><span class="pre">m_cuttings</span></code> (kg/s) of cuttings to the shakers: (running, idle power of bowls and
+conveyors, bowl load, conveyor load).  They run while the returns flow.</p>
+</dd></dl>
 
 </dd></dl>
 
@@ -2305,7 +2469,7 @@ are O(ROP/v) and omitted.</p>
 <p>Units: SI, temperatures in deg C.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="DrillPyze.thermal.ThermalParameters">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">DrillPyze.thermal.</span></span><span class="sig-name descname"><span class="pre">ThermalParameters</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">enabled</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cut_factor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_radial</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">12</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">far_field</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">steel_conductivity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">45.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">casing_thickness</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.012</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flow_rate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0347</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inlet_temperature</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_dt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gs_iterations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/thermal.html#ThermalParameters"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.thermal.ThermalParameters" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">DrillPyze.thermal.</span></span><span class="sig-name descname"><span class="pre">ThermalParameters</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">enabled</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cut_factor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_radial</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">12</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">far_field</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">steel_conductivity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">45.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">casing_thickness</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.012</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flow_rate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0347</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inlet_temperature</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_dt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gs_iterations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cuttings_diameter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.003</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cuttings_c0</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/thermal.html#ThermalParameters"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.thermal.ThermalParameters" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>Wellbore temperature model settings: grid, radial formation cells, steel and
 casing properties, initial pump rate and inlet temperature, substep and iterations.</p>
@@ -2323,6 +2487,8 @@ casing properties, initial pump rate and inlet temperature, substep and iteratio
 <li><p><strong>inlet_temperature</strong> (<em>float</em>)</p></li>
 <li><p><strong>max_dt</strong> (<em>float</em>)</p></li>
 <li><p><strong>gs_iterations</strong> (<em>int</em>)</p></li>
+<li><p><strong>cuttings_diameter</strong> (<em>float</em>)</p></li>
+<li><p><strong>cuttings_c0</strong> (<em>float</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -2381,6 +2547,25 @@ casing properties, initial pump rate and inlet temperature, substep and iteratio
 <span class="sig-name descname"><span class="pre">gs_iterations</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="headerlink" href="#DrillPyze.thermal.ThermalParameters.gs_iterations" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.thermal.ThermalParameters.cuttings_diameter">
+<span class="sig-name descname"><span class="pre">cuttings_diameter</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.003</span></span><a class="headerlink" href="#DrillPyze.thermal.ThermalParameters.cuttings_diameter" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="DrillPyze.thermal.ThermalParameters.cuttings_c0">
+<span class="sig-name descname"><span class="pre">cuttings_c0</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1.0</span></span><a class="headerlink" href="#DrillPyze.thermal.ThermalParameters.cuttings_c0" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="DrillPyze.thermal.settling_velocity">
+<span class="sig-prename descclassname"><span class="pre">DrillPyze.thermal.</span></span><span class="sig-name descname"><span class="pre">settling_velocity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">d</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rho_p</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rho_f</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mu</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/thermal.html#settling_velocity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.thermal.settling_velocity" title="Link to this definition"></a></dt>
+<dd><p>Terminal settling velocity (m/s) of a sphere of diameter <code class="docutils literal notranslate"><span class="pre">d</span></code> and density <code class="docutils literal notranslate"><span class="pre">rho_p</span></code> in a
+fluid of density <code class="docutils literal notranslate"><span class="pre">rho_f</span></code> and viscosity <code class="docutils literal notranslate"><span class="pre">mu</span></code>, with the Clift-Gauvin drag coefficient
+C_D = 24/Re (1 + 0.15 Re^0.687) + 0.42 / (1 + 42500 Re^-1.16), solved by bisection
+below the Stokes velocity (the drag is never below Stokes drag).</p>
 </dd></dl>
 
 <dl class="py class">
@@ -2399,6 +2584,20 @@ bit and hole depth and ROP.  The grid follows the hole as it is drilled.</p>
 <dt class="sig sig-object py" id="DrillPyze.thermal.WellboreThermal.advance">
 <span class="sig-name descname"><span class="pre">advance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">duration</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flow_rate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inlet_temperature</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bit_depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hole_depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rop</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/thermal.html#WellboreThermal.advance"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.thermal.WellboreThermal.advance" title="Link to this definition"></a></dt>
 <dd><p>Advance the temperature field by <code class="docutils literal notranslate"><span class="pre">duration</span></code> seconds.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="DrillPyze.thermal.WellboreThermal.cuttings_velocity">
+<span class="sig-name descname"><span class="pre">cuttings_velocity</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/thermal.html#WellboreThermal.cuttings_velocity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.thermal.WellboreThermal.cuttings_velocity" title="Link to this definition"></a></dt>
+<dd><p>Cuttings velocity up the annulus (m/s) per cell, drift flux (10.8):
+v_c = C0 Q / A_ann - v_slip cos(inc), not below zero (cuttings the mud cannot lift
+wait where they are), and zero below the bit, where the mud does not flow.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="DrillPyze.thermal.WellboreThermal.cuttings_lag">
+<span class="sig-name descname"><span class="pre">cuttings_lag</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/DrillPyze/thermal.html#WellboreThermal.cuttings_lag"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#DrillPyze.thermal.WellboreThermal.cuttings_lag" title="Link to this definition"></a></dt>
+<dd><p>Time (s) for cuttings to rise from the bit to surface at the present velocities.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -2771,7 +2970,7 @@ slow and hydraulics records, temperature and along-string profiles.</p>
 /api/results.csv).</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="DrillPyze.ui.server.Handler.server_version">
-<span class="sig-name descname"><span class="pre">server_version</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'DrillPyzeUI/1.1.0'</span></span><a class="headerlink" href="#DrillPyze.ui.server.Handler.server_version" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">server_version</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'DrillPyzeUI/1.2.0'</span></span><a class="headerlink" href="#DrillPyze.ui.server.Handler.server_version" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">

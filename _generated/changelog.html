@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Changelog &mdash; DrillPyze 1.1.0</title>
+  <title>Changelog &mdash; DrillPyze 1.2.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=fc837d61"></script>
+      <script src="../_static/documentation_options.js?v=6efca38a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -46,8 +46,9 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="readme.html">DrillPyze — coupled drillstring dynamics</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="#id1">1.1.0 (2026-11-18)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#id2">1.0.0 (2026-11-16)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#id1">1.2.0 (2026-11-29)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#id2">1.1.0 (2026-11-18)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#id3">1.0.0 (2026-11-16)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#a1-1-0-alpha-2026-11-13">1.0.0a1 — 1.0 alpha (2026-11-13)</a></li>
 </ul>
 </li>
@@ -95,7 +96,24 @@
   <section class="tex2jax_ignore mathjax_ignore" id="changelog">
 <h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading"></a></h1>
 <section id="id1">
-<span id="110-2026-11-18"></span><h2>1.1.0 (2026-11-18)<a class="headerlink" href="#id1" title="Link to this heading"></a></h2>
+<span id="120-2026-11-29"></span><h2>1.2.0 (2026-11-29)<a class="headerlink" href="#id1" title="Link to this heading"></a></h2>
+<p>Adds the solids-control equipment and the cuttings lag to the energy accounting. The mechanics, hydraulics and temperatures are unchanged, so every case gives the same results as in 1.1.0 apart from the new energy terms.</p>
+<p><strong>Solids control and cuttings lag in the energy accounting</strong> (physics spec revision 5; derivation §11.5–11.6).</p>
+<ul class="simple">
+<li><p><strong>Cuttings transport.</strong> The thermal model carries the cuttings up the annulus in its own cells, with the drift-flux velocity C₀·Q/A less the settling velocity along the hole (Clift–Gauvin drag, 3 mm cuttings and C₀ = 1.0 by default). Each cell is integrated exactly, so mass is conserved and a pulse arrives at the bottoms-up lag on average. Cuttings the mud cannot lift wait where they are. New thermal fields <code class="docutils literal notranslate"><span class="pre">cuttings_diameter</span></code> and <code class="docutils literal notranslate"><span class="pre">cuttings_c0</span></code>; <code class="docutils literal notranslate"><span class="pre">cuttings_out</span></code>, <code class="docutils literal notranslate"><span class="pre">cuttings_in_hole</span></code> and <code class="docutils literal notranslate"><span class="pre">cuttings_lag</span></code> in the thermal state. The solids-control equipment sees the cuttings when they reach surface (as drilled without the thermal model).</p></li>
+<li><p><strong>Decanting centrifuges.</strong> The bowl drive supplies ρQ(Ωr_pond)² to spin the feed up, plus the solids at the bowl radius. The conveyor drags the fines up the beach against friction in the centrifugal field. Both drives also have idle power. Defaults are one 14 in centrifuge at 3200 rpm, fed 150 gpm: 43 kW for Well A. New <code class="docutils literal notranslate"><span class="pre">centrifuge_*</span></code> fields in <code class="docutils literal notranslate"><span class="pre">parameters.energy</span></code>; <code class="docutils literal notranslate"><span class="pre">centrifuge_idle</span></code>, <code class="docutils literal notranslate"><span class="pre">centrifuge_bowl</span></code> and <code class="docutils literal notranslate"><span class="pre">centrifuge_conveyor</span></code> in <code class="docutils literal notranslate"><span class="pre">Simulation.energy()</span></code>; <code class="docutils literal notranslate"><span class="pre">centrifuge</span></code> in <code class="docutils literal notranslate"><span class="pre">DrillPyze.energy.flows</span></code>.</p></li>
+<li><p><strong>Energy panel.</strong> <em>Centrifuge</em> is a second solids-control input to the Sankey diagram. A <em>Solids control</em> tile sums the shakers and centrifuge, and a <em>Cuttings at the shakers</em> tile shows the rate, the bottoms-up lag and the cuttings in the annulus.</p></li>
+</ul>
+<p><strong>Shale shakers in the energy accounting</strong>.</p>
+<ul class="simple">
+<li><p>As many shakers run as the return flow needs (3 in service, 500 gpm each, by default). Each running shaker draws its empty-deck power (4 kW). The mud and cuttings on the decks add, at most, the kinetic energy of the deck’s vibration they lose every cycle: ½(Gg/ω)²f per kg on the decks, at 6.5 G and 30 Hz by default. The decks hold the returns for 3 s and the cuttings, drilled at the ROP, for 15 s.</p></li>
+<li><p>New fields in <code class="docutils literal notranslate"><span class="pre">parameters.energy</span></code> and in the case panel’s <em>Energy</em> section; <code class="docutils literal notranslate"><span class="pre">EnergyParameters.shaker_power</span></code>; <code class="docutils literal notranslate"><span class="pre">shakers_idle</span></code> and <code class="docutils literal notranslate"><span class="pre">shakers_load</span></code> in <code class="docutils literal notranslate"><span class="pre">Simulation.energy()</span></code>, and <code class="docutils literal notranslate"><span class="pre">shakers</span></code> in <code class="docutils literal notranslate"><span class="pre">DrillPyze.energy.flows</span></code>.</p></li>
+<li><p>Energy panel: <em>Shale shakers</em> is an input to the Sankey diagram, flowing to <em>Shaker motors and baskets</em> and <em>Vibrating mud and cuttings</em> (<em>Shaker losses</em> on a phone). A tile shows how many shakers run, and the power-over-time plot has a shaker series.</p></li>
+<li><p>For Well A, two of the three shakers run at 528 gpm: 8.0 kW with empty decks, plus 0.2 kW for the load.</p></li>
+</ul>
+</section>
+<section id="id2">
+<span id="110-2026-11-18"></span><h2>1.1.0 (2026-11-18)<a class="headerlink" href="#id2" title="Link to this heading"></a></h2>
 <p>Adds energy accounting to the Python model and DrillPyze Lite (physics spec revision 4; derivation §11): where the power goes, in real time, and how much a hybrid rig could recover by regenerative braking. The accumulators change no state, so every case gives the same results as in 1.0.0.</p>
 <p><strong>Energy accounting.</strong></p>
 <ul class="simple">
@@ -112,8 +130,8 @@
 <li><p>On a phone the losses are grouped so every label fits, and demo mode has a fourth page, <em>Energy</em>.</p></li>
 </ul>
 </section>
-<section id="id2">
-<span id="100-2026-11-16"></span><h2>1.0.0 (2026-11-16)<a class="headerlink" href="#id2" title="Link to this heading"></a></h2>
+<section id="id3">
+<span id="100-2026-11-16"></span><h2>1.0.0 (2026-11-16)<a class="headerlink" href="#id3" title="Link to this heading"></a></h2>
 <p>First stable release, archived on Zenodo: https://doi.org/10.5281/zenodo.24289880. Since 1.0.0a1 it adds a mud motor (physics spec revision 3), a phone layout and a full-screen demo mode for the simulator, anonymous visit counts on the hosted DrillPyze Lite, and documentation fixes. Cases without a motor give the same results as in 1.0.0a1.</p>
 <p><strong>Mud motor</strong> (physics spec revision 3; derivation §6.4; Python model and DrillPyze Lite).</p>
 <ul class="simple">

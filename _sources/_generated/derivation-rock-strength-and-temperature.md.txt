@@ -241,6 +241,59 @@ then a tridiagonal solve for each formation layer. The time step is at most
 2 s, and the model is updated from the drilling simulation every 2 s of
 simulated time.
 
+### Cuttings transport (drift flux)
+
+The cuttings ride the same annulus cells. In the drift-flux form the model is
+built on (Zuber & Findlay 1965; Wang et al. 2023, eq. 3), a dispersed phase moves
+at
+
+```{math}
+v_c = C_0\,u_m - v_\infty\cos\theta ,\qquad u_m = \frac{Q}{A_a},
+```
+
+with the distribution coefficient $C_0$ (1.0 by default, for cuttings spread
+across the annulus) and the drift velocity. For solids the drift velocity is the
+terminal settling velocity $v_\infty$, projected on the hole axis at inclination
+$\theta$. $v_\infty$ is for a sphere of the equivalent cuttings diameter $d_c$
+(3 mm by default) of rock density $\rho_r$ in mud of density $\rho_m$ and viscosity
+$\mu$, with the Clift–Gauvin drag coefficient
+
+```{math}
+C_D = \frac{24}{Re}\big(1 + 0.15Re^{0.687}\big) + \frac{0.42}{1 + 42500Re^{-1.16}},\qquad
+\tfrac12 C_D\rho_m v_\infty^2 = \tfrac23 d_c(\rho_r - \rho_m)g ,
+```
+
+solved by bisection below the Stokes velocity (Clift, Grace & Weber 1978). A 3 mm
+cutting settles at 0.16 m/s in Well A's mud (1200 kg/m³, 20 mPa·s). Where the mud
+cannot lift them ($v_c \le 0$), and below the bit, the cuttings stay where they
+are; the model does not build or erode a cuttings bed. The cuttings volume
+fraction is small, so the mud velocity is not changed.
+
+Cuttings enter the bottom cell at the drilled rate
+$\dot m = \rho_r\tfrac\pi4 D^2\,ROP$ (on bottom), the same source that carries their heat
+in the energy equation. The mass $M_j$ in each cell is advanced upwind,
+bottom to top. Each cell is integrated exactly as a well-mixed cell with rate
+$k_j = v_{c,j}/\Delta x_j$ and the inflow from below $I$ held steady over the step:
+
+```{math}
+M_j' = M_je^{-k_j\Delta t} + \frac{I}{k_j\Delta t}\big(1 - e^{-k_j\Delta t}\big),
+\qquad \text{out}_j = M_j + I - M_j'.
+```
+
+Mass is conserved exactly, and each cell's mean residence time is $\Delta x_j/v_{c,j}$
+at any time step, so a pulse of cuttings reaches surface after the bottoms-up lag
+
+```{math}
+t_{lag} = \sum_{j \le j_b}\frac{\Delta x_j}{v_{c,j}}
+```
+
+on average (backward Euler would add one time step per cell). The upwind scheme
+spreads the pulse, like the temperature front, over a width set by the cell length.
+For Well A, the 33 min bottoms-up lag spreads to a first arrival about 25 min
+after drilling starts. When the bottom cell is cut in two, each half keeps half
+its cuttings. The cuttings rate at surface feeds the solids-control equipment in
+the energy accounting (README §11.5–11.6).
+
 ### Verification against SPE-214836-MS
 
 `examples/forge_thermal_spe214836.py` and `tests/test_thermal_rock.py` use the
@@ -305,6 +358,8 @@ paper; 35 °C is assumed.
 * Xu, C., Sun, Q., Pan, X., Zhang, W. and Wang, Y., 2019. Variation on thermal damage rate of granite specimen with thermal cycle treatment. *High Temp. Mater. Process.* 38, 849–855. https://doi.org/10.1515/htmp-2019-0046
 * SPE-217718, 2025. Study examines thermal effects on drilling performance in hot dry rock (*JPT* synopsis). https://jpt.spe.org/study-examines-thermal-effects-on-drilling-performance-in-hot-dry-rock-restricted
 * Timoshenko, S.P. and Goodier, J.N., 1970. *Theory of Elasticity*, 3rd ed. McGraw-Hill (thermal stresses).
+* Zuber, N. and Findlay, J.A., 1965. Average volumetric concentration in two-phase flow systems. *J. Heat Transfer* 87(4), 453–468.
+* Clift, R., Grace, J.R. and Weber, M.E., 1978. *Bubbles, Drops, and Particles*. Academic Press (the Clift–Gauvin drag correlation).
 * Dittus, F.W. and Boelter, L.M.K., 1930. Heat transfer in automobile radiators of the tubular type. *Univ. Calif. Publ. Eng.* 2, 443–461.
 * Utah FORGE: A Decade of Innovation — Comprehensive Review of Field-Scale Advances (Part 1), 2026. *Processes* 14(3), 512. https://doi.org/10.3390/pr14030512 (compiles Ye et al. 2022, ARMA-2022-0272; Finnila & Podgorney 2020, SGP-TR-216; Podgorney et al. 2021, *Energies* 14, 4758).
 * Utah FORGE 5-2615: Well 58-32 and 78-32 Poroelastic Properties (dataset), GDR submission 1464. https://gdr.openei.org/submissions/1464
