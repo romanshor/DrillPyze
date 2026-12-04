@@ -1,6 +1,6 @@
 # DrillPyze physics specification
 
-**Spec revision: 5** (matches the Python model, DrillPyze 1.2.0, November 2026)
+**Spec revision: 6** (matches the Python model, DrillPyze 1.2.1, December 2026)
 
 This document specifies, at implementation level, every piece of physics and
 numerics in the Python model (`src/DrillPyze`). It is precise enough to build
@@ -753,8 +753,11 @@ Cell centres have TVD $`z`$, and $`TVD_{bottom}`$ is the TVD at $`s_{hole}`$.
 
 **Volume-averaged cross sections.** The string occupies MD $`[s_{bit} - L_s, s_{bit}]`$, with $`L_s = \sum h_j`$.
 Integrals of $`\frac\pi4 OD^2`$ and $`\frac\pi4 ID^2`$ along the string (piecewise
-constant per string cell, linear interpolation of the cumulative integral)
-give, per hydraulic cell:
+constant per string cell, linear interpolation of the cumulative integral), from surface
+(stick-up above surface is not counted), give the values per hydraulic cell below.
+The string always reaches surface, as in the thermal model (10.3): when $`s_{bit} - L_s > 0`$ the
+bit has gone down by more than the stick-up, and MD $`[0, s_{bit} - L_s]`$ takes the areas of the
+top string cell (pipe added at the connections):
 
 | Quantity | Annulus | Bore |
 |---|---|---|
@@ -1152,9 +1155,10 @@ With decoupled friction, the static normal force is used.
   centrifuge accumulators of 8.4 and the three stores. A mean power over an interval is the difference of two snapshots over
   the elapsed time; the pump drive is `h_pump` divided by the pump efficiency, and the recoverable
   braking is (`td_neg` + `hook_neg`) times the regeneration efficiency (case section `energy`).
-  In the UI frame the hydraulic and shaker accumulators are carried forward from the last tick to
-  the frame time at the current split and shaker power, so that short averaging windows stay
-  smooth; the frame also gives the shakers running and in service, their capacity, $`q_{out}`$, the
+  The hydraulic, shaker and centrifuge accumulators advance at each hydraulics tick; `energy()`
+  carries each forward from the last tick to the present time at that tick's rate (its split times
+  $`q_{in}`$, and the shaker and centrifuge powers), so that differences over short windows stay
+  smooth. The UI frame gives this, and the shakers running and in service, their capacity, $`q_{out}`$, the
   centrifuges running, the cuttings rate at surface, the cuttings in the hole and the lag (null if infinite).
 
 The UI frame format (`src/DrillPyze/ui/server.py`, `Session.frame`) is part of
@@ -1182,3 +1186,4 @@ A new spec revision must keep this test passing for the lite version.
 | 3 | Mud motor (5.5.1; derivation sec. 6.4): speed from flow with slip and bypass, differential pressure from torque, stall, reactive torque and toolface; pump-rate ramp row in the kernel; motor differential in series with the nozzles (8.3); new scalar state, recorded channels and outputs. Off by default, so cases without a motor are unchanged. |
 | 4 | Energy accounting (5.9, 8.4; derivation sec. 11): accumulators for the work at the string's ends, the motor, friction and damping, the hydraulic split and the stored energy; `energy` case section with the pump and regeneration efficiencies. No change to the computed state. |
 | 5 | Solids control and cuttings transport (8.4, 10.8; derivation sec. 11.5, 11.6): shale shakers (running count from the return flow, empty-deck power, load of the mud and cuttings) and decanting centrifuges (bowl and conveyor) in the energy accounting; cuttings carried up the annulus by drift flux in the thermal model, with the bottoms-up lag. New `energy` and `thermal` case fields. No change to the mechanics, hydraulics or temperatures. |
+| 6 | Hydraulic string geometry reaches surface (volume-averaged cross sections, section 8): below the stick-up the top string cell's areas continue to surface, as in the thermal model; before, lowering the string by more than a hydraulic cell emptied the top bore cell and the standpipe pressure diverged. `energy()` carries the slow-update terms forward to the present time. |

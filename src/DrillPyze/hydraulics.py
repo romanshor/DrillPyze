@@ -378,10 +378,19 @@ class WellboreHydraulics:
         return D
 
     def _string_integral(self, cum, md):
-        """Integral of a string area from surface to ``md`` with the bit at self.bit_depth."""
-        top = self.bit_depth - self._L_string
-        s = np.clip(np.asarray(md) - top, 0.0, self._L_string)
-        return np.interp(s, self._s_edges, cum) - np.interp(np.clip(-top, 0.0, self._L_string), self._s_edges, cum)
+        """
+        Integral of a string area from surface to ``md`` with the bit at self.bit_depth.
+        The string always reaches surface, as in the thermal model: when the bit has gone
+        down by more than the stick-up, the top section continues up to surface (pipe added
+        at the connections); stick-up above surface is not counted.
+        """
+        L, e = self._L_string, self._s_edges
+        top = self.bit_depth - L
+        md = np.asarray(md, dtype=float)
+        out = np.interp(np.clip(md - top, 0.0, L), e, cum) - np.interp(np.clip(-top, 0.0, L), e, cum)
+        if top > 0.0:
+            out = out + (cum[1] / e[1]) * np.clip(md, 0.0, top)
+        return out
 
     def _geometry(self):
         """

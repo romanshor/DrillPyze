@@ -3,7 +3,6 @@
 import { build, validate } from './config.js';
 import { torqueDrag } from './statics.js';
 import { REC_CHANNELS } from './kernel.js';
-import { HYD_ENERGY } from './simulation.js';
 import { RPM } from './units.js';
 
 const MAX_TRACE_ROWS = 400;
@@ -133,19 +132,9 @@ export class Session {
     };
   }
 
-  // cumulative energy (J) for the energy panel; the hydraulic terms are carried forward from
-  // the last hydraulics tick at the latest split so that short averaging windows stay smooth
+  // cumulative energy (J) for the energy panel, from Simulation.energy(), with the context it shows
   energy() {
-    const sim = this.sim, e = sim.energy();
-    if (sim.hydraulics) {
-      const ls = sim.hydraulics.lossSplit(), lag = e.time - sim.hydLast.t;
-      for (const k of HYD_ENERGY) e['h_' + k] += (k === 'pump' ? ls.spp : ls[k]) * ls.q * lag;
-      e.shakers_idle += sim.shakers[1] * lag;
-      e.shakers_load += sim.shakers[2] * lag;
-      e.centrifuge_idle += sim.centrifuge[1] * lag;
-      e.centrifuge_bowl += sim.centrifuge[2] * lag;
-      e.centrifuge_conveyor += sim.centrifuge[3] * lag;
-    }
+    const sim = this.sim, e = sim.energy();     // slow terms already carried forward to now
     const ts = sim.thermal ? sim.thermal.state() : null;
     const p = sim.params.energy;
     return { ...e, shakers_online: sim.shakers[0], shakers_count: Math.round(p.shakers), shaker_capacity: p.shaker_capacity,

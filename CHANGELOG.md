@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 (2026-12-04)
+
+Bug fixes (physics spec revision 6).
+
+- **Standpipe pressure diverged when the string went down by about one hydraulic cell** (30 m by default) with the pumps on, whether tripping in or drilling. The hydraulics placed the drillstring by its fixed length, so its top dropped below surface as the bit went down. The top bore cell lost its pipe, its volume went to zero, and its pressure, with the standpipe pressure, blew up (1e19 Pa after about 33 m). The annulus above the string's top was also treated as open hole. The top string section now reaches surface, as it already did in the thermal model. SPP now stays within a few bar while lowering or hoisting the string, and while drilling a long stand. Hoisting was not affected.
+- **Short energy windows.** The hydraulic and solids-control terms of `Simulation.energy()` advance at each hydraulics tick (about 1 s). Differences over 1 s windows could catch 0, 1 or 2 ticks, so `pump_drive`, `shakers` and `centrifuge` occasionally came out doubled for one window. `energy()` now carries these terms forward to the present time at the last tick's rates; long-window means are unchanged. The energy panel already did this, and now uses `energy()` directly.
+- New regression tests: lowering and hoisting the string by twice the hydraulic cell length with the pumps on, and smooth energy differences over sub-second windows.
+
 ## 1.2.0 (2026-11-29)
 
 Adds the solids-control equipment and the cuttings lag to the energy accounting. The mechanics, hydraulics and temperatures are unchanged, so every case gives the same results as in 1.1.0 apart from the new energy terms.
