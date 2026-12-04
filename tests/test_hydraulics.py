@@ -16,6 +16,7 @@ import pytest
 from DrillPyze import (Simulation, ModelParameters, FrictionParameters, DampingParameters, Fluid,
                        Survey, Wellbore, Drillstring, Component, RampParameters, HydraulicsParameters, units)
 from DrillPyze.hydraulics import (steady_state, nozzle_area, section, WellboreHydraulics, G)
+from DrillPyze import config
 
 PPG = 119.826427
 IN = 0.0254
@@ -262,3 +263,29 @@ def test_pause_resume_exact_with_hydraulics():
         b.step(0.5, omega_sp=6.0, v_block=0.02, flow_rate=0.03)
     assert np.array_equal(a.hydraulics.m_a, b.hydraulics.m_a)
     assert a.hydraulics.state()['spp'] == b.hydraulics.state()['spp']
+
+
+@pytest.mark.parametrize('v', [0.1, -0.1])
+@pytest.mark.parametrize('dx', [15.0, 30.0])
+def test_moving_string_keeps_pipe_to_surface(v, dx):
+    """
+    Regression (1.2.1): lowering the string by more than a hydraulic cell with the pumps on
+    emptied the top drillstring cell of pipe and drove the standpipe pressure to 1e19 Pa.
+    The string's top section now reaches surface (as in the thermal model), so SPP stays
+    near its starting value lowering or hoisting 2 x dx.
+    """
+    cfg = config.well_a()
+    cfg['simulation'].update(bit_depth=2400.0, hole_depth=2505.0)
+    cfg['parameters']['thermal']['enabled'] = False
+    cfg['parameters']['hydraulics']['dx'] = dx
+    sim = config.build(cfg)
+    hy = sim.hydraulics
+    sim.step(60.0, omega_sp=0.0)
+    spp0, bore0 = hy.state()['spp'], hy._Vd[0] / hy.L_d[0]
+    travel = 2 * dx
+    sim.step(travel / abs(v), v_block=v)
+    sim.step(30.0, v_block=0.0)
+    assert abs(sim.latest()['bit_depth'] - 2400.0) == pytest.approx(travel, rel=0.02)
+    assert hy.state()['spp'] == pytest.approx(spp0, rel=0.05)
+    assert hy._Vd[0] / hy.L_d[0] == pytest.approx(bore0, rel=1e-6)      # the top cell keeps its bore
+    assert np.all(hy.Di_a[:3] > 0.05)                                    # and pipe in the annulus

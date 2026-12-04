@@ -111,6 +111,7 @@ class Simulation:
         self.en_centrifuge = [0.0, 0.0, 0.0]       # centrifuges (J): idle, bowl load, conveyor load
         self.centrifuge = (0, 0.0, 0.0, 0.0)       # centrifuges running, their power (W)
         self.cuttings_surface = 0.0                # kg/s of cuttings reaching the shakers
+        self._slow_rates = {}                      # W, latest rate of each slow-update energy term
         self._bit_depth0 = bit_depth
         self._geom_bitd = None
         self._qs_c = None
@@ -477,6 +478,11 @@ class Simulation:
         self.centrifuge = ep.centrifuge_power(q_ret, self.fluid.density, self.cuttings_surface)
         for i in range(3):
             self.en_centrifuge[i] += self.centrifuge[i + 1] * dt
+        # the rates over this tick, carried forward by energy() until the next one
+        r = {f'h_{k}': (ls['spp'] if k == 'pump' else ls[k]) * ls['q'] for k in HYD_ENERGY}
+        r.update(shakers_idle=self.shakers[1], shakers_load=self.shakers[2], centrifuge_idle=self.centrifuge[1],
+                 centrifuge_bowl=self.centrifuge[2], centrifuge_conveyor=self.centrifuge[3])
+        self._slow_rates = {k: float(v) for k, v in r.items()}
 
     def _slow_tick(self):
         """Called every ~1 s of simulated time at fixed step counts (pause/resume exact)."""
@@ -726,7 +732,11 @@ class Simulation:
           ``store_axial``) and of the top drive (``store_top_drive``).
 
         Mean power over an interval is the difference of two calls over the elapsed time
-        (``DrillPyze.energy.flows``).
+        (``DrillPyze.energy.flows``).  The mechanical terms are exact at every step.  The
+        hydraulic and solids-control terms are accumulated at each hydraulics tick (about
+        1 s) and carried forward from the last tick to the present time at that tick's
+        rates, so differences over short windows stay smooth; the next tick replaces the
+        carried part with the accumulated interval.
         """
         g = self.grid
         h = g.dx
@@ -734,6 +744,10 @@ class Simulation:
         out.update({f'h_{k}': float(v) for k, v in self.en_hyd.items()})
         out['shakers_idle'], out['shakers_load'] = (float(v) for v in self.en_shakers)
         out['centrifuge_idle'], out['centrifuge_bowl'], out['centrifuge_conveyor'] = (float(v) for v in self.en_centrifuge)
+        if self.hydraulics is not None and self._slow_rates:
+            lag = out['time'] - self._hyd_last['t']
+            for k, r in self._slow_rates.items():
+                out[k] += r * lag
         out['store_torsion'] = float(np.sum(h * (0.5 * self.mt * self.w ** 2 + 0.5 * self.tau ** 2 / self.Kt)))
         out['store_axial'] = float(np.sum(h * (0.5 * self.ma * self.v ** 2 + 0.5 * self.qd ** 2 / self.Ka)))
         out['store_top_drive'] = float(0.5 * self.params.top_drive.inertia * self.sc[K.S_WTD] ** 2)

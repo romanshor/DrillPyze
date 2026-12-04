@@ -68,6 +68,7 @@ export class Simulation {
     this.enCentrifuge = [0, 0, 0];                           // centrifuges (J): idle, bowl load, conveyor load
     this.centrifuge = [0, 0, 0, 0];
     this.cuttingsSurface = 0;                                // kg/s of cuttings reaching the shakers
+    this.slowRates = null;                                   // W, latest rate of each slow-update energy term
     this.bitDepth0 = bitDepth; this.geomBitd = null; this.qsC = null; this.refreshDistance = refreshDistance;
     this.p = {};
     this.refreshGeometry();
@@ -302,6 +303,12 @@ export class Simulation {
     this.enShakers[1] += this.shakers[2] * dt;
     this.centrifuge = centrifugePower(ep, qRet, this.fluid.density, this.cuttingsSurface);
     for (let i = 0; i < 3; i++) this.enCentrifuge[i] += this.centrifuge[i + 1] * dt;
+    // the rates over this tick, carried forward by energy() until the next one
+    const r = {};
+    for (const k of HYD_ENERGY) r['h_' + k] = (k === 'pump' ? ls.spp : ls[k]) * ls.q;
+    Object.assign(r, { shakers_idle: this.shakers[1], shakers_load: this.shakers[2], centrifuge_idle: this.centrifuge[1],
+                       centrifuge_bowl: this.centrifuge[2], centrifuge_conveyor: this.centrifuge[3] });
+    this.slowRates = r;
   }
   slowTick() {
     this.slowTicks++;
@@ -373,6 +380,11 @@ export class Simulation {
     for (const k of HYD_ENERGY) out['h_' + k] = this.enHyd[k];
     out.shakers_idle = this.enShakers[0]; out.shakers_load = this.enShakers[1];
     [out.centrifuge_idle, out.centrifuge_bowl, out.centrifuge_conveyor] = this.enCentrifuge;
+    // slow terms carried forward from the last hydraulics tick at its rates (smooth short windows)
+    if (this.hydraulics && this.slowRates) {
+      const lag = out.time - this.hydLast.t;
+      for (const [k, r] of Object.entries(this.slowRates)) out[k] += r * lag;
+    }
     let st = 0, sa = 0;
     for (let j = 0; j < n; j++) {
       st += h[j] * (0.5 * this.mt[j] * this.w[j] ** 2 + 0.5 * this.tau[j] ** 2 / this.Kt[j]);

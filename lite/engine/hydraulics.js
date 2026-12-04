@@ -77,9 +77,13 @@ export class WellboreHydraulics {
     this.setStatic();
   }
   _edges(depth) { const n = Math.max(1, Math.round(depth / this.dx)); return linspace(0, depth, n + 1); }
+  // the string always reaches surface, as in the thermal model: below the stick-up the top
+  // section continues up to surface; stick-up above surface is not counted
   _stringIntegral(cum, md) {
     const top = this.bitDepth - this.Ls, clip = (x) => Math.min(Math.max(x, 0), this.Ls);
-    return interp(clip(md - top), this.sEdges, cum) - interp(clip(-top), this.sEdges, cum);
+    let out = interp(clip(md - top), this.sEdges, cum) - interp(clip(-top), this.sEdges, cum);
+    if (top > 0) out += (cum[1] / this.sEdges[1]) * Math.min(Math.max(md, 0), top);
+    return out;
   }
   _geometry() {
     const sv = this.wellbore.survey, eA = this.eA, eD = this.eD;

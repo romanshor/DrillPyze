@@ -1205,7 +1205,7 @@ function wireDemo() {
   document.addEventListener('fullscreenchange', () => { if (state.demoFs && !document.fullscreenElement) setDemo(false); });
 }
 
-// version under the title: "1.2 (v1.2.0)" and "Released 2026-11-29"
+// version under the title: "1.2 (v1.2.1)" and "Released 2026-12-04"
 function showVersion(d) {
   if (!d.version) return;
   const el = $('version');

@@ -248,3 +248,23 @@ def test_shaker_validation():
         assert config.validate(c), k
     cfg['parameters']['energy']['shakers'] = 0                # shakers off is allowed
     assert config.validate(cfg) == []
+
+
+def test_short_windows_are_smooth():
+    """
+    Regression (1.2.1): the hydraulic and solids-control terms are carried forward between
+    hydraulics ticks, so 1 s (and shorter) differences of energy() no longer catch 0, 1 or 2
+    ticks; long-window means are unchanged.
+    """
+    sim = config.build(_cfg())
+    sim.step(40.0, omega_sp=60 * units.RPM)
+    snaps = []
+    for _ in range(60):
+        sim.step(0.7)                      # windows deliberately out of step with the ticks
+        snaps.append(sim.energy())
+    for k in ('pump_drive', 'shakers', 'centrifuge'):
+        p = np.array([energy.flows(a, b)[k] for a, b in zip(snaps[:-1], snaps[1:])])
+        assert p.max() < 1.05 * np.median(p) and p.min() > 0.95 * np.median(p), k
+    whole = energy.flows(snaps[0], snaps[-1])
+    assert whole['pump_drive'] == pytest.approx(np.median(
+        [energy.flows(a, b)['pump_drive'] for a, b in zip(snaps[:-1], snaps[1:])]), rel=0.01)

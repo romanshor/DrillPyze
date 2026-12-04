@@ -29,7 +29,6 @@ import numpy as np
 from .. import config as C
 from .. import kernel as K
 from .. import statics, units
-from ..simulation import HYD_ENERGY
 from .. import __version__, __release_date__, __release_name__
 
 STATIC = os.path.join(os.path.dirname(__file__), 'static')
@@ -247,21 +246,11 @@ class Session:
 
     def _energy(self):
         """
-        Cumulative energy (J) for the energy panel.  The hydraulic terms advance once per
-        hydraulics tick; they are carried forward to the frame time at the latest split so
-        that short averaging windows stay smooth.
+        Cumulative energy (J) for the energy panel (``Simulation.energy()``, whose slow
+        terms are already carried forward to the present time), with the context the panel shows.
         """
         sim = self.sim
         e = sim.energy()
-        if sim.hydraulics is not None:
-            ls = sim.hydraulics.loss_split()
-            lag = e['time'] - sim._hyd_last['t']
-            for k in HYD_ENERGY:
-                e[f'h_{k}'] += (ls['spp'] if k == 'pump' else ls[k]) * ls['q'] * lag
-            e['shakers_idle'] += sim.shakers[1] * lag
-            e['shakers_load'] += sim.shakers[2] * lag
-            for i, k in enumerate(('centrifuge_idle', 'centrifuge_bowl', 'centrifuge_conveyor')):
-                e[k] += sim.centrifuge[i + 1] * lag
         p = sim.params.energy
         ts = sim.thermal.state() if sim.thermal is not None else None
         lag_c = ts['cuttings_lag'] if ts is not None else None
