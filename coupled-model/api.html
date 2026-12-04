@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>API reference &mdash; DrillPyze 1.2.0</title>
+  <title>API reference &mdash; DrillPyze 1.2.1</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=6efca38a"></script>
+      <script src="_static/documentation_options.js?v=ca842793"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/js/theme.js"></script>
@@ -520,7 +520,11 @@ and solids (<code class="docutils literal notranslate"><span class="pre">centrif
 <code class="docutils literal notranslate"><span class="pre">store_axial</span></code>) and of the top drive (<code class="docutils literal notranslate"><span class="pre">store_top_drive</span></code>).</p></li>
 </ul>
 <p>Mean power over an interval is the difference of two calls over the elapsed time
-(<code class="docutils literal notranslate"><span class="pre">DrillPyze.energy.flows</span></code>).</p>
+(<code class="docutils literal notranslate"><span class="pre">DrillPyze.energy.flows</span></code>).  The mechanical terms are exact at every step.  The
+hydraulic and solids-control terms are accumulated at each hydraulics tick (about
+1 s) and carried forward from the last tick to the present time at that tick’s
+rates, so differences over short windows stay smooth; the next tick replaces the
+carried part with the accumulated interval.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -2970,7 +2974,7 @@ slow and hydraulics records, temperature and along-string profiles.</p>
 /api/results.csv).</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="DrillPyze.ui.server.Handler.server_version">
-<span class="sig-name descname"><span class="pre">server_version</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'DrillPyzeUI/1.2.0'</span></span><a class="headerlink" href="#DrillPyze.ui.server.Handler.server_version" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">server_version</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'DrillPyzeUI/1.2.1'</span></span><a class="headerlink" href="#DrillPyze.ui.server.Handler.server_version" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
