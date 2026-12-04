@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DrillPyze physics specification &mdash; DrillPyze 1.2.0</title>
+  <title>DrillPyze physics specification &mdash; DrillPyze 1.2.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=6efca38a"></script>
+      <script src="../_static/documentation_options.js?v=ca842793"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
@@ -113,7 +113,7 @@
              
   <section class="tex2jax_ignore mathjax_ignore" id="drillpyze-physics-specification">
 <h1>DrillPyze physics specification<a class="headerlink" href="#drillpyze-physics-specification" title="Link to this heading"></a></h1>
-<p><strong>Spec revision: 5</strong> (matches the Python model, DrillPyze 1.2.0, November 2026)</p>
+<p><strong>Spec revision: 6</strong> (matches the Python model, DrillPyze 1.2.1, December 2026)</p>
 <p>This document specifies, at implementation level, every piece of physics and
 numerics in the Python model (<code class="docutils literal notranslate"><span class="pre">src/DrillPyze</span></code>). It is precise enough to build
 an independent implementation; the browser version in <code class="docutils literal notranslate"><span class="pre">lite/</span></code> is built from
@@ -1170,8 +1170,11 @@ else Newtonian (PV = <span class="math notranslate nohighlight">\(\mu\)</span>, 
 <p>Cell centres have TVD <span class="math notranslate nohighlight">\(z\)</span>, and <span class="math notranslate nohighlight">\(TVD_{bottom}\)</span> is the TVD at <span class="math notranslate nohighlight">\(s_{hole}\)</span>.</p>
 <p><strong>Volume-averaged cross sections.</strong> The string occupies MD <span class="math notranslate nohighlight">\([s_{bit} - L_s, s_{bit}]\)</span>, with <span class="math notranslate nohighlight">\(L_s = \sum h_j\)</span>.
 Integrals of <span class="math notranslate nohighlight">\(\frac\pi4 OD^2\)</span> and <span class="math notranslate nohighlight">\(\frac\pi4 ID^2\)</span> along the string (piecewise
-constant per string cell, linear interpolation of the cumulative integral)
-give, per hydraulic cell:</p>
+constant per string cell, linear interpolation of the cumulative integral), from surface
+(stick-up above surface is not counted), give the values per hydraulic cell below.
+The string always reaches surface, as in the thermal model (10.3): when <span class="math notranslate nohighlight">\(s_{bit} - L_s &gt; 0\)</span> the
+bit has gone down by more than the stick-up, and MD <span class="math notranslate nohighlight">\([0, s_{bit} - L_s]\)</span> takes the areas of the
+top string cell (pipe added at the connections):</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Quantity</p></th>
@@ -1699,9 +1702,10 @@ the toolface <span class="math notranslate nohighlight">\((\text{TF}_0 + \phi_s)
 centrifuge accumulators of 8.4 and the three stores. A mean power over an interval is the difference of two snapshots over
 the elapsed time; the pump drive is <code class="docutils literal notranslate"><span class="pre">h_pump</span></code> divided by the pump efficiency, and the recoverable
 braking is (<code class="docutils literal notranslate"><span class="pre">td_neg</span></code> + <code class="docutils literal notranslate"><span class="pre">hook_neg</span></code>) times the regeneration efficiency (case section <code class="docutils literal notranslate"><span class="pre">energy</span></code>).
-In the UI frame the hydraulic and shaker accumulators are carried forward from the last tick to
-the frame time at the current split and shaker power, so that short averaging windows stay
-smooth; the frame also gives the shakers running and in service, their capacity, <span class="math notranslate nohighlight">\(q_{out}\)</span>, the
+The hydraulic, shaker and centrifuge accumulators advance at each hydraulics tick; <code class="docutils literal notranslate"><span class="pre">energy()</span></code>
+carries each forward from the last tick to the present time at that tick’s rate (its split times
+<span class="math notranslate nohighlight">\(q_{in}\)</span>, and the shaker and centrifuge powers), so that differences over short windows stay
+smooth. The UI frame gives this, and the shakers running and in service, their capacity, <span class="math notranslate nohighlight">\(q_{out}\)</span>, the
 centrifuges running, the cuttings rate at surface, the cuttings in the hole and the lag (null if infinite).</p></li>
 </ul>
 <p>The UI frame format (<code class="docutils literal notranslate"><span class="pre">src/DrillPyze/ui/server.py</span></code>, <code class="docutils literal notranslate"><span class="pre">Session.frame</span></code>) is part of
@@ -1743,6 +1747,9 @@ mud motor (a low stall differential, so the script stalls it, then a slide). It 
 </tr>
 <tr class="row-even"><td><p>5</p></td>
 <td><p>Solids control and cuttings transport (8.4, 10.8; derivation sec. 11.5, 11.6): shale shakers (running count from the return flow, empty-deck power, load of the mud and cuttings) and decanting centrifuges (bowl and conveyor) in the energy accounting; cuttings carried up the annulus by drift flux in the thermal model, with the bottoms-up lag. New <code class="docutils literal notranslate"><span class="pre">energy</span></code> and <code class="docutils literal notranslate"><span class="pre">thermal</span></code> case fields. No change to the mechanics, hydraulics or temperatures.</p></td>
+</tr>
+<tr class="row-odd"><td><p>6</p></td>
+<td><p>Hydraulic string geometry reaches surface (volume-averaged cross sections, section 8): below the stick-up the top string cell’s areas continue to surface, as in the thermal model; before, lowering the string by more than a hydraulic cell emptied the top bore cell and the standpipe pressure diverged. <code class="docutils literal notranslate"><span class="pre">energy()</span></code> carries the slow-update terms forward to the present time.</p></td>
 </tr>
 </tbody>
 </table>

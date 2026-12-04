@@ -6,8 +6,8 @@ authors:
   - family-names: Shor
     given-names: Roman J.
     affiliation: Texas A&M University
-version: 1.2.0
-date-released: 2026-11-29
+version: 1.2.1
+date-released: 2026-12-04
 doi: 10.5281/zenodo.24289879
 identifiers:
   - type: doi

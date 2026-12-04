@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24289879.svg)](https://doi.org/10.5281/zenodo.24289879)
 
-**Version 1.2.0 (released 2026-11-29).**
+**Version 1.2.1 (released 2026-12-04).**
 [Documentation](https://romanshor.github.io/DrillPyze/) ·
 [Try it in your browser (DrillPyze Lite)](https://romanshor.github.io/DrillPyze/lite/) ·
 [Demo mode](https://romanshor.github.io/DrillPyze/lite/#demo) ·
@@ -507,7 +507,7 @@ documentation.
 
 | Branch | Purpose | Published at |
 |---|---|---|
-| `main` | releases (currently 1.2.0) | documentation at the site root, DrillPyze Lite at `/lite/` |
+| `main` | releases (currently 1.2.1) | documentation at the site root, DrillPyze Lite at `/lite/` |
 | `coupled-model` | development of the Python model, UI and docs | development docs at `/coupled-model/` |
 | `browser-lite` | brings DrillPyze Lite up to date with the physics | — |
 
